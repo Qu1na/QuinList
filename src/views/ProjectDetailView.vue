@@ -18,6 +18,7 @@ import ProjectActivityTab from '@/components/projects/tabs/ProjectActivityTab.vu
 import ProjectMessagesTab from '@/components/projects/tabs/ProjectMessagesTab.vue'
 import ProjectReportsTab from '@/components/projects/tabs/ProjectReportsTab.vue'
 import ProjectSettingsTab from '@/components/projects/tabs/ProjectSettingsTab.vue'
+import ProjectSupportTab from '@/components/projects/tabs/ProjectSupportTab.vue'
 import type { ProjectDetailTab } from '@/types/projects'
 import { useProjectsStore } from '@/stores/projects'
 
@@ -43,6 +44,7 @@ const tabComponents: Record<ProjectDetailTab, object> = {
   files: ProjectFilesTab,
   activity: ProjectActivityTab,
   reports: ProjectReportsTab,
+  support: ProjectSupportTab,
   settings: ProjectSettingsTab,
 }
 

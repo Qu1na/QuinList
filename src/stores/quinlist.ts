@@ -27,6 +27,9 @@ import { useIntegrationsStore } from './integrations'
 import { useEventsStore } from './events'
 import { useOkrsStore } from './okrs'
 import { isMatuConfigured } from '@/lib/matu'
+import { realtimeEventOf } from '@/lib/realtimeHub'
+import { matuRealtimeRow } from '@/lib/matuRealtime'
+import { isServerRowNewer } from '@/lib/realtimeMerge'
 import {
   loadUserData,
   insertBoard,
@@ -41,6 +44,7 @@ import {
   deleteBoardFromDb,
   subscribeRealtime,
   reloadListsAndCards,
+  cardFromRow,
 } from '@/services/matuData'
 import { loadBoardAccessForUser } from '@/services/boardShare'
 import { ensureCardUserProfiles } from '@/composables/useBoardUsers'
@@ -337,6 +341,46 @@ export const useQuinListStore = defineStore('quinlist', () => {
     }
   }
 
+  /**
+   * Aplica un cambio de tarjeta llegado por WebSocket sin recargar el tablero.
+   * Devuelve false si no se pudo aplicar (se cae al reload debounced).
+   */
+  function applyCardRealtime(raw: Record<string, unknown>): boolean {
+    const event = realtimeEventOf(raw)
+    const row = matuRealtimeRow(raw, event)
+    const id = row?.id
+    if (!row || typeof id !== 'string') return false
+    // Escritura local en curso o arrastre activo: el estado local manda.
+    if (pendingCardWrites.has(id) || dragLock > 0) return true
+
+    const idx = cards.value.findIndex((c) => c.id === id)
+    if (event === 'DELETE') {
+      if (idx !== -1) {
+        cards.value.splice(idx, 1)
+        bumpCardsRevision()
+      }
+      return true
+    }
+
+    const boardId = row.board_id
+    if (typeof boardId !== 'string' || !boards.value.some((b) => b.id === boardId)) return true
+
+    let incoming: Card
+    try {
+      incoming = cardFromRow(row)
+    } catch {
+      return false
+    }
+    if (idx === -1) {
+      cards.value.push(incoming)
+    } else {
+      if (!isServerRowNewer(row, cards.value[idx]!)) return true
+      cards.value[idx] = incoming
+    }
+    bumpCardsRevision()
+    return true
+  }
+
   function beginCardDrag() {
     dragLock++
   }
@@ -365,8 +409,10 @@ export const useQuinListStore = defineStore('quinlist', () => {
     try {
       await reloadFromDb()
       unsubscribeRealtime?.()
-      unsubscribeRealtime = subscribeRealtime((table) => {
-        if (table === 'cards' || table === 'lists') {
+      unsubscribeRealtime = subscribeRealtime((table, raw) => {
+        if (table === 'cards') {
+          if (!applyCardRealtime(raw)) scheduleCardsReload()
+        } else if (table === 'lists') {
           scheduleCardsReload()
         } else {
           scheduleReload()
@@ -1072,9 +1118,11 @@ export const useQuinListStore = defineStore('quinlist', () => {
 
     if (isMatuConfigured()) {
       const { inviteMember } = await import('@/services/matuData')
-      await inviteMember(ws.id, email, role, auth.currentUserId)
-      await reloadFromDb()
-      return
+      const result = await inviteMember(ws.id, email, role, auth.currentUserId)
+      // La invitación YA quedó guardada: un fallo al refrescar no se reporta como error
+      // (antes se veía "falló" aunque la invitación sí se había creado).
+      if (result === 'added') void runReload()
+      return result
     }
 
     const normalized = email.trim().toLowerCase()
@@ -1091,6 +1139,7 @@ export const useQuinListStore = defineStore('quinlist', () => {
       joinedAt: todayCalendarDate(),
     })
     saveLocal()
+    return 'added' as const
   }
 
   async function updateWorkspaceMemberRole(userId: string, role: UserRole) {

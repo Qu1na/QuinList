@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { ref, computed, watch, type Ref } from 'vue'
+import { ref, computed, watch, toRaw, type Ref } from 'vue'
 import type {
   Project,
   ProjectTask,
@@ -30,9 +30,12 @@ import {
   isProjectsMatuEnabled,
   loadProjectById,
   loadSingleProject,
+  markRowKnown,
   subscribeWorkspaceProjectsRealtime,
+  syncDirtyProjectsToMatu,
   syncProjectChatUpload,
 } from '@/services/projectMatuData'
+import { onRealtimeReconnect } from '@/lib/realtimeHub'
 import { applyRealtimePayload } from '@/services/projectRealtime'
 import { ensureProjectUserProfiles } from '@/services/projectUsers'
 import type { ActivityActionType } from '@/types/collaboration'
@@ -71,12 +74,48 @@ import { formatMoney, DEFAULT_CURRENCY } from '@/utils/currency'
 import { uploadProjectFile } from '@/services/storage'
 import { isMatuConfigured } from '@/lib/matu'
 import {
-  cloneProjectsState,
-  countDirtyRecords,
-  diffProjectsState,
+  PROJECTS_SYNC_COLLECTIONS,
   readProjectsState,
-  writeProjectsState,
+  type ProjectsSyncCollection,
 } from '@/utils/projectOptimistic'
+
+const TABLE_TO_COLLECTION: Record<string, ProjectsSyncCollection> = {
+  projects: 'projects',
+  project_tasks: 'tasks',
+  project_milestones: 'milestones',
+  project_costs: 'costs',
+  project_risks: 'risks',
+  project_notes: 'notes',
+  project_deliverables: 'deliverables',
+  project_documents: 'documents',
+  project_folders: 'folders',
+  project_invites: 'invites',
+  project_members: 'members',
+  project_activities: 'activities',
+  project_time_entries: 'timeEntries',
+  project_task_comments: 'taskComments',
+}
+
+const COLLECTION_TABLE = Object.fromEntries(
+  Object.entries(TABLE_TO_COLLECTION).map(([table, key]) => [key, table]),
+) as Record<ProjectsSyncCollection, string>
+
+/** Colecciones cuyo fallo de guardado no debe revertir la acción del usuario. */
+const NON_CRITICAL_COLLECTIONS = new Set<ProjectsSyncCollection>(['activities'])
+
+function friendlySaveError(err: unknown): string {
+  const message = err instanceof Error && err.message ? err.message : 'Error desconocido al guardar'
+  if (/Failed to fetch|NetworkError|ERR_FAILED/i.test(message)) {
+    return 'Sin conexión con la base de datos. El cambio se revirtió.'
+  }
+  if (/timed? ?out|aborted|TimeoutError/i.test(message)) {
+    return 'La base de datos tardó demasiado en responder. El cambio se revirtió.'
+  }
+  if (/401|Unauthorized|Authorization/i.test(message)) {
+    return 'Sesión expirada o sin permisos. Vuelve a iniciar sesión.'
+  }
+  return message
+}
 
 export const DASHBOARD_ACTIVITY_LIMIT = 7
 
@@ -101,10 +140,20 @@ export const useProjectsStore = defineStore('projects', () => {
   let saveTimer: ReturnType<typeof setTimeout> | null = null
   let saveChain: Promise<void> = Promise.resolve()
   let saveWaiters: Array<{ resolve: () => void; reject: (err: unknown) => void }> = []
-  /** Last successfully synced snapshot — enables incremental Matu writes. */
-  let lastSyncedSnapshot: ProjectsDataState | null = null
-  const suppressedRealtimeKeys = new Map<string, number>()
-  const REALTIME_SUPPRESS_MS = 4000
+  /**
+   * Huella (JSON) de la última versión confirmada por el servidor, por registro.
+   * Sirve para: (1) escribir solo lo que cambió, (2) revertir SOLO el registro que
+   * falló y (3) saber si un registro tiene cambios locales pendientes.
+   */
+  const synced = new Map<ProjectsSyncCollection, Map<string, string>>(
+    PROJECTS_SYNC_COLLECTIONS.map((c) => [c, new Map<string, string>()]),
+  )
+  /** Registros con escritura en vuelo (`coleccion:id`). */
+  const inflight = new Map<string, number>()
+  /** Registros borrados localmente: un eco tardío no debe "resucitarlos". */
+  const tombstones = new Set<string>()
+  let hasSyncedBaseline = false
+  let reconnectUnsub: (() => void) | null = null
   let loadedWorkspaceId: string | null = null
   let workspaceWatchStop: (() => void) | null = null
   let workspaceRealtimeUnsub: (() => void) | null = null
@@ -356,8 +405,61 @@ export const useProjectsStore = defineStore('projects', () => {
     })
   }
 
+  function collectionRef(key: ProjectsSyncCollection): Ref<Array<{ id: string }>> {
+    const refs: Record<ProjectsSyncCollection, Ref<Array<{ id: string }>>> = {
+      projects,
+      tasks,
+      milestones,
+      costs,
+      risks,
+      notes,
+      deliverables,
+      documents,
+      folders,
+      invites,
+      members,
+      activities,
+      timeEntries,
+      taskComments,
+    } as unknown as Record<ProjectsSyncCollection, Ref<Array<{ id: string }>>>
+    return refs[key]
+  }
+
+  function fingerprint(item: unknown): string {
+    return JSON.stringify(toRaw(item))
+  }
+
+  function markSynced(key: ProjectsSyncCollection, item: { id: string }) {
+    synced.get(key)!.set(item.id, fingerprint(item))
+  }
+
   function markSyncedFromCurrent() {
-    lastSyncedSnapshot = cloneProjectsState(currentProjectsState())
+    for (const key of PROJECTS_SYNC_COLLECTIONS) {
+      const map = synced.get(key)!
+      map.clear()
+      for (const item of collectionRef(key).value) map.set(item.id, fingerprint(item))
+    }
+    hasSyncedBaseline = true
+  }
+
+  /** ¿El registro tiene cambios locales sin confirmar (en vuelo o sin enviar)? */
+  function isLocallyPending(key: ProjectsSyncCollection, id: string): boolean {
+    if (inflight.has(`${key}:${id}`)) return true
+    const item = collectionRef(key).value.find((x) => x.id === id)
+    if (!item) return false
+    const base = synced.get(key)!.get(id)
+    return base !== fingerprint(item)
+  }
+
+  function rollbackRecord(key: ProjectsSyncCollection, id: string, attempted: string) {
+    const list = collectionRef(key)
+    const idx = list.value.findIndex((x) => x.id === id)
+    if (idx === -1) return
+    // Hay una edición local más nueva → no la pisamos; se reintentará.
+    if (fingerprint(list.value[idx]) !== attempted) return
+    const base = synced.get(key)!.get(id)
+    if (base) list.value[idx] = JSON.parse(base)
+    else list.value.splice(idx, 1)
   }
 
   async function flushSave() {
@@ -365,110 +467,95 @@ export const useProjectsStore = defineStore('projects', () => {
     const wsId = quinlist.currentWorkspaceId
     if (!wsId) return
 
-    const current = currentProjectsState()
-    const previous = lastSyncedSnapshot
-
-    // Nothing changed since last successful sync.
-    if (previous && countDirtyRecords(diffProjectsState(previous, current)) === 0) {
+    if (!isMatuConfigured()) {
+      await persistProjectsData(wsId, currentProjectsState())
       return
     }
+    if (!hasSyncedBaseline) markSyncedFromCurrent()
 
-    await persistProjectsData(wsId, current, { previous })
-    lastSyncedSnapshot = cloneProjectsState(current)
-  }
+    const dirty: Partial<Record<ProjectsSyncCollection, Array<{ id: string }>>> = {}
+    const prints: Partial<Record<ProjectsSyncCollection, Map<string, string>>> = {}
+    let total = 0
+    for (const key of PROJECTS_SYNC_COLLECTIONS) {
+      const base = synced.get(key)!
+      const changed: Array<{ id: string }> = []
+      const fp = new Map<string, string>()
+      for (const item of collectionRef(key).value) {
+        if (inflight.has(`${key}:${item.id}`)) continue
+        const print = fingerprint(item)
+        if (base.get(item.id) === print) continue
+        changed.push(JSON.parse(print))
+        fp.set(item.id, print)
+      }
+      if (changed.length) {
+        dirty[key] = changed
+        prints[key] = fp
+        total += changed.length
+      }
+    }
+    if (total === 0) return
 
-  function captureSnapshot(): ProjectsDataState {
-    return cloneProjectsState(
-      readProjectsState({
-        projects: projects.value,
-        tasks: tasks.value,
-        milestones: milestones.value,
-        costs: costs.value,
-        risks: risks.value,
-        notes: notes.value,
-        deliverables: deliverables.value,
-        documents: documents.value,
-        folders: folders.value,
-        invites: invites.value,
-        members: members.value,
-        activities: activities.value,
-        timeEntries: timeEntries.value,
-        taskComments: taskComments.value,
-      }),
-    )
-  }
+    for (const key of Object.keys(dirty) as ProjectsSyncCollection[]) {
+      for (const item of dirty[key]!) {
+        const k = `${key}:${item.id}`
+        inflight.set(k, (inflight.get(k) ?? 0) + 1)
+      }
+    }
 
-  function restoreSnapshot(snapshot: ProjectsDataState) {
-    writeProjectsState(
-      {
-        projects,
-        tasks,
-        milestones,
-        costs,
-        risks,
-        notes,
-        deliverables,
-        documents,
-        folders,
-        invites,
-        members,
-        activities,
-        timeEntries,
-        taskComments,
-      },
-      snapshot,
-    )
-  }
+    let results: Awaited<ReturnType<typeof syncDirtyProjectsToMatu>>
+    try {
+      results = await syncDirtyProjectsToMatu(dirty, prints)
+    } finally {
+      for (const key of Object.keys(dirty) as ProjectsSyncCollection[]) {
+        for (const item of dirty[key]!) {
+          const k = `${key}:${item.id}`
+          const n = (inflight.get(k) ?? 1) - 1
+          if (n <= 0) inflight.delete(k)
+          else inflight.set(k, n)
+        }
+      }
+    }
 
-  /** Aplica cambio al instante y persiste en segundo plano; revierte si falla el guardado. */
-  function commitMutation(mutate: () => void) {
-    const snapshot = captureSnapshot()
-    mutate()
-    void save().catch((err) => {
-      console.error('[projects] Error guardando, revirtiendo cambios:', err)
-      restoreSnapshot(snapshot)
-      const message =
-        err instanceof Error && err.message ? err.message : 'Error desconocido al guardar'
-      const friendly = /Failed to fetch|NetworkError/i.test(message)
-        ? 'Sin conexión con la base de datos. Cambios revertidos.'
-        : /401|Unauthorized|Authorization/i.test(message)
-          ? 'Sesión expirada o sin permisos. Vuelve a iniciar sesión.'
-          : message
-      const notif = useNotificationStore()
-      notif.push({
+    let firstError: unknown = null
+    for (const r of results) {
+      if (!r.error) {
+        synced.get(r.collection)!.set(r.id, r.written)
+        continue
+      }
+      if (NON_CRITICAL_COLLECTIONS.has(r.collection)) {
+        // La actividad es un log: si falla, no revertimos la acción del usuario.
+        console.warn(`[projects] No se pudo guardar ${r.collection}/${r.id}:`, r.error)
+        synced.get(r.collection)!.set(r.id, r.written)
+        continue
+      }
+      console.error(`[projects] Error guardando ${r.collection}/${r.id}, revirtiendo:`, r.error)
+      rollbackRecord(r.collection, r.id, r.written)
+      firstError ??= r.error
+    }
+
+    if (firstError) {
+      useNotificationStore().push({
         type: 'sync_failed',
         title: 'No se pudo guardar',
-        message: friendly,
+        message: friendlySaveError(firstError),
         userId: useAuthStore().currentUserId ?? 'system',
       })
-    })
-  }
-
-  async function commitMutationAsync(mutate: () => void | Promise<void>, options?: { immediate?: boolean }) {
-    const snapshot = captureSnapshot()
-    try {
-      await mutate()
-      await (options?.immediate ? saveNow() : save())
-    } catch (err) {
-      restoreSnapshot(snapshot)
-      throw err
+      throw firstError instanceof Error ? firstError : new Error(String(firstError))
     }
   }
 
-  function suppressRealtime(table: string, id: string) {
-    suppressedRealtimeKeys.set(`${table}:${id}`, Date.now() + REALTIME_SUPPRESS_MS)
+  /** Aplica el cambio al instante y persiste en segundo plano (rollback por registro). */
+  function commitMutation(mutate: () => void) {
+    mutate()
+    void save().catch(() => undefined)
   }
 
-  function isRealtimeSuppressed(table: string, id: string | undefined): boolean {
-    if (!id) return false
-    const key = `${table}:${id}`
-    const until = suppressedRealtimeKeys.get(key)
-    if (!until) return false
-    if (Date.now() > until) {
-      suppressedRealtimeKeys.delete(key)
-      return false
-    }
-    return true
+  async function commitMutationAsync(
+    mutate: () => void | Promise<void>,
+    options?: { immediate?: boolean },
+  ) {
+    await mutate()
+    await (options?.immediate ? saveNow() : save())
   }
 
   function flushSaveWaiters(waiters: Array<{ resolve: () => void; reject: (err: unknown) => void }>, err?: unknown) {
@@ -515,6 +602,9 @@ export const useProjectsStore = defineStore('projects', () => {
   }
 
   async function purgeMatuEntity(table: string, id: string) {
+    tombstones.add(`${table}:${id}`)
+    const key = TABLE_TO_COLLECTION[table]
+    if (key) synced.get(key)!.delete(id)
     if (!isMatuConfigured()) return
     try {
       await deleteProjectEntity(table, id)
@@ -524,40 +614,71 @@ export const useProjectsStore = defineStore('projects', () => {
     }
   }
 
+  /**
+   * Fusiona datos frescos del servidor SIN pisar cambios locales pendientes.
+   * (Antes: una recarga que salía antes del guardado devolvía la tarea a su
+   * columna anterior y además marcaba el cambio como "ya guardado".)
+   */
+  function mergeServerData(data: ProjectsDataState, scopeProjectIds: Set<string>) {
+    const mergeCollection = <T extends { id: string }>(
+      key: ProjectsSyncCollection,
+      incoming: T[],
+      ownerOf: (item: T) => string,
+    ) => {
+      const list = collectionRef(key) as unknown as Ref<T[]>
+      const base = synced.get(key)!
+      const incomingIds = new Set(incoming.map((i) => i.id))
+      const kept: T[] = []
+      const pendingById = new Map<string, T>()
+      for (const item of list.value) {
+        if (!scopeProjectIds.has(ownerOf(item))) {
+          kept.push(item)
+          continue
+        }
+        if (isLocallyPending(key, item.id)) {
+          pendingById.set(item.id, item)
+          continue
+        }
+        // Creado localmente y aún sin confirmar → se conserva.
+        if (!incomingIds.has(item.id) && !base.has(item.id)) pendingById.set(item.id, item)
+      }
+      const merged: T[] = []
+      for (const item of incoming) {
+        if (tombstones.has(`${COLLECTION_TABLE[key]}:${item.id}`)) continue
+        const local = pendingById.get(item.id)
+        if (local) {
+          merged.push(local)
+          pendingById.delete(item.id)
+        } else {
+          merged.push(item)
+          base.set(item.id, fingerprint(item))
+        }
+        markRowKnown(COLLECTION_TABLE[key], item.id)
+      }
+      list.value = kept.concat(merged, [...pendingById.values()])
+    }
+
+    mergeCollection('projects', data.projects, (p) => p.id)
+    mergeCollection('tasks', data.tasks, (i) => i.projectId)
+    mergeCollection('milestones', data.milestones, (i) => i.projectId)
+    mergeCollection('costs', data.costs, (i) => i.projectId)
+    mergeCollection('risks', data.risks, (i) => i.projectId)
+    mergeCollection('notes', data.notes ?? [], (i) => i.projectId)
+    mergeCollection('deliverables', data.deliverables, (i) => i.projectId)
+    mergeCollection('documents', data.documents, (i) => i.projectId)
+    mergeCollection('folders', data.folders ?? [], (i) => i.projectId)
+    mergeCollection('invites', data.invites ?? [], (i) => i.projectId)
+    mergeCollection('members', data.members, (i) => i.projectId)
+    mergeCollection('activities', data.activities, (i) => i.projectId)
+    mergeCollection('timeEntries', data.timeEntries ?? [], (i) => i.projectId)
+    mergeCollection('taskComments', data.taskComments ?? [], (i) => i.projectId)
+    hasSyncedBaseline = true
+  }
+
   function mergeProjectState(data: ProjectsDataState) {
     const affectedIds = new Set(data.projects.map((p) => p.id))
     if (!affectedIds.size) return
-
-    for (const project of data.projects) {
-      const idx = projects.value.findIndex((p) => p.id === project.id)
-      if (idx >= 0) projects.value[idx] = project
-      else projects.value.push(project)
-    }
-
-    const mergeList = <T extends { id: string; projectId: string }>(
-      target: Ref<T[]>,
-      incoming: T[],
-    ) => {
-      for (const pid of affectedIds) {
-        const next = incoming.filter((item) => item.projectId === pid)
-        target.value = target.value.filter((item) => item.projectId !== pid).concat(next)
-      }
-    }
-
-    mergeList(tasks, data.tasks)
-    mergeList(milestones, data.milestones)
-    mergeList(costs, data.costs)
-    mergeList(risks, data.risks)
-    mergeList(notes, data.notes ?? [])
-    mergeList(deliverables, data.deliverables)
-    mergeList(documents, data.documents)
-    mergeList(folders, data.folders ?? [])
-    mergeList(invites, data.invites ?? [])
-    mergeList(members, data.members)
-    mergeList(activities, data.activities)
-    mergeList(timeEntries, data.timeEntries ?? [])
-    mergeList(taskComments, data.taskComments ?? [])
-    markSyncedFromCurrent()
+    mergeServerData(data, affectedIds)
   }
 
   async function reloadProject(projectId: string) {
@@ -595,34 +716,28 @@ export const useProjectsStore = defineStore('projects', () => {
   }
 
   function applyWorkspaceData(workspaceId: string, data: ProjectsDataState) {
-    const incomingIds = new Set(data.projects.map((p) => p.id))
-    const keptProjects = projects.value.filter((p) => !incomingIds.has(p.id))
-    projects.value = [...keptProjects, ...data.projects]
-
-    const replaceForIncoming = <T extends { id: string; projectId: string }>(
-      target: Ref<T[]>,
-      incoming: T[],
-    ) => {
-      target.value = target.value
-        .filter((item) => !incomingIds.has(item.projectId))
-        .concat(incoming.filter((item) => incomingIds.has(item.projectId)))
+    if (!isMatuConfigured()) {
+      projects.value = data.projects
+      tasks.value = data.tasks
+      milestones.value = data.milestones
+      costs.value = data.costs
+      risks.value = data.risks
+      notes.value = data.notes ?? []
+      deliverables.value = data.deliverables
+      documents.value = data.documents
+      folders.value = data.folders ?? []
+      invites.value = data.invites ?? []
+      members.value = data.members
+      activities.value = data.activities
+      timeEntries.value = data.timeEntries ?? []
+      taskComments.value = data.taskComments ?? []
+      loadedWorkspaceId = workspaceId
+      markSyncedFromCurrent()
+      return
     }
-
-    replaceForIncoming(tasks, data.tasks)
-    replaceForIncoming(milestones, data.milestones)
-    replaceForIncoming(costs, data.costs)
-    replaceForIncoming(risks, data.risks)
-    replaceForIncoming(notes, data.notes ?? [])
-    replaceForIncoming(deliverables, data.deliverables)
-    replaceForIncoming(documents, data.documents)
-    replaceForIncoming(folders, data.folders ?? [])
-    replaceForIncoming(invites, data.invites ?? [])
-    replaceForIncoming(members, data.members)
-    replaceForIncoming(activities, data.activities)
-    replaceForIncoming(timeEntries, data.timeEntries ?? [])
-    replaceForIncoming(taskComments, data.taskComments ?? [])
+    const scope = new Set(data.projects.map((p) => p.id))
+    mergeServerData(data, scope)
     loadedWorkspaceId = workspaceId
-    markSyncedFromCurrent()
   }
 
   async function waitForQuinListReady() {
@@ -681,7 +796,18 @@ export const useProjectsStore = defineStore('projects', () => {
   function handleRealtimePayload(payload: RealtimeChangePayload) {
     const row = payload.new ?? payload.old
     const rowId = row?.id as string | undefined
-    if (isRealtimeSuppressed(payload.table, rowId)) return
+    const key = TABLE_TO_COLLECTION[payload.table]
+    if (!key || !rowId) return
+
+    if (payload.event === 'DELETE') {
+      synced.get(key)!.delete(rowId)
+    } else {
+      // Un registro borrado aquí no debe volver por un eco tardío.
+      if (tombstones.has(`${payload.table}:${rowId}`)) return
+      // Cambios locales sin confirmar mandan: el eco llegaría con datos viejos.
+      if (isLocallyPending(key, rowId)) return
+      markRowKnown(payload.table, rowId)
+    }
 
     const activity = applyRealtimePayload(payload, {
       projects,
@@ -700,28 +826,43 @@ export const useProjectsStore = defineStore('projects', () => {
       taskComments,
     })
 
+    if (payload.event !== 'DELETE') {
+      const current = collectionRef(key).value.find((x) => x.id === rowId)
+      // El servidor ya tiene esta versión: no se reenvía en el próximo guardado
+      // (antes cada cliente re-escribía los cambios remotos → ping-pong).
+      if (current) markSynced(key, current)
+    }
+
     if (activity) {
       useCollaborationStore().handleRemoteActivity(activity)
       void ensureProjectUserProfiles(activity.projectId)
     }
   }
 
-  function startWorkspaceRealtime(workspaceId: string) {
+  function startWorkspaceRealtime(_workspaceId: string) {
     workspaceRealtimeUnsub?.()
     if (!isMatuConfigured()) return
 
+    // Set memoizado: se reconstruye solo cuando cambia la lista de proyectos.
+    const projectIds = computed(() => new Set(projects.value.map((p) => p.id)))
     workspaceRealtimeUnsub = subscribeWorkspaceProjectsRealtime(
-      () =>
-        projects.value
-          .filter((p) => p.workspaceId === workspaceId)
-          .map((p) => p.id),
+      () => projectIds.value,
       handleRealtimePayload,
     )
+
+    // Tras una caída del WebSocket se resincroniza UNA vez (sin polling).
+    reconnectUnsub?.()
+    reconnectUnsub = onRealtimeReconnect(() => {
+      const wsId = loadedWorkspaceId
+      if (wsId) void reloadForWorkspace(wsId).catch(() => undefined)
+    })
   }
 
   function stopWorkspaceRealtime() {
     workspaceRealtimeUnsub?.()
     workspaceRealtimeUnsub = null
+    reconnectUnsub?.()
+    reconnectUnsub = null
   }
 
   async function init() {
@@ -798,7 +939,10 @@ export const useProjectsStore = defineStore('projects', () => {
     workspaceWatchStop?.()
     workspaceWatchStop = null
     loadedWorkspaceId = null
-    lastSyncedSnapshot = null
+    for (const map of synced.values()) map.clear()
+    inflight.clear()
+    tombstones.clear()
+    hasSyncedBaseline = false
     stopWorkspaceRealtime()
     if (saveTimer) clearTimeout(saveTimer)
     saveWaiters = []
@@ -815,6 +959,7 @@ export const useProjectsStore = defineStore('projects', () => {
     members.value = []
     activities.value = []
     timeEntries.value = []
+    taskComments.value = []
     currentProjectId.value = null
     isReady.value = false
   }
@@ -917,6 +1062,8 @@ export const useProjectsStore = defineStore('projects', () => {
   }
 
   async function deleteProject(id: string) {
+    tombstones.add(`projects:${id}`)
+    synced.get('projects')!.delete(id)
     projects.value = projects.value.filter((p) => p.id !== id)
     tasks.value = tasks.value.filter((t) => t.projectId !== id)
     milestones.value = milestones.value.filter((m) => m.projectId !== id)
@@ -974,7 +1121,6 @@ export const useProjectsStore = defineStore('projects', () => {
       updatedAt: now,
     }
 
-    suppressRealtime('project_tasks', task.id)
     tasks.value.push(task)
     logActivity(projectId, 'task_created', `«${task.title}»`, {
       entityType: 'task',
@@ -1031,43 +1177,30 @@ export const useProjectsStore = defineStore('projects', () => {
       return next
     }
 
-    if (options?.optimistic) {
-      const snapshot = captureSnapshot()
-      const next = apply()
-      if (!next) return null
-      suppressRealtime('project_tasks', taskId)
-      try {
-        await saveNow()
-        return next
-      } catch (err) {
-        console.error('[projects] Error moviendo tarea, revirtiendo:', err)
-        restoreSnapshot(snapshot)
-        const message =
-          err instanceof Error && err.message ? err.message : 'Error desconocido al guardar'
-        const friendly = /Failed to fetch|NetworkError|ERR_FAILED/i.test(message)
-          ? 'Sin conexión con la base de datos. El cambio se revirtió.'
-          : /401|Unauthorized|Authorization/i.test(message)
-            ? 'Sesión expirada o sin permisos. Vuelve a iniciar sesión.'
-            : message
-        useNotificationStore().push({
-          type: 'sync_failed',
-          title: 'No se pudo mover la tarea',
-          message: friendly,
-          userId: useAuthStore().currentUserId ?? 'system',
-        })
-        throw err
-      }
-    }
-
+    // El estado local se actualiza al instante (optimista); si el servidor
+    // rechaza la escritura, flushSave revierte SOLO esta tarea y avisa.
+    void options
     const next = apply()
     if (!next) return null
-    suppressRealtime('project_tasks', taskId)
     await saveNow()
     return next
   }
 
   async function moveTaskToColumn(taskId: string, status: ProjectTask['status']) {
     await updateTask(taskId, { status, kanbanColumn: status }, { optimistic: true })
+  }
+
+  /** Reordena una columna: solo se escriben las tareas cuya posición cambió. */
+  async function reorderTasks(orderedIds: string[]) {
+    const now = nowInstantISO()
+    let changed = false
+    orderedIds.forEach((id, index) => {
+      const idx = tasks.value.findIndex((t) => t.id === id)
+      if (idx === -1 || tasks.value[idx]!.position === index) return
+      tasks.value[idx] = { ...tasks.value[idx]!, position: index, updatedAt: now }
+      changed = true
+    })
+    if (changed) await saveNow()
   }
 
   async function deleteTask(taskId: string) {
@@ -1077,8 +1210,8 @@ export const useProjectsStore = defineStore('projects', () => {
       .filter((c) => c.taskId === taskId)
       .map((c) => c.id)
 
-    suppressRealtime('project_tasks', taskId)
-    for (const cid of commentIds) suppressRealtime('project_task_comments', cid)
+    tombstones.add(`project_tasks:${taskId}`)
+    for (const cid of commentIds) tombstones.add(`project_task_comments:${cid}`)
 
     await commitMutationAsync(
       () => {
@@ -1207,7 +1340,10 @@ export const useProjectsStore = defineStore('projects', () => {
   async function updateMilestone(id: string, updates: Partial<ProjectMilestone>) {
     const ms = milestones.value.find((m) => m.id === id)
     if (!ms) return
-    Object.assign(ms, updates)
+    Object.assign(ms, updates, {
+      updatedAt: nowInstantISO(),
+      updatedBy: useAuthStore().currentUserId ?? ms.updatedBy,
+    })
     await save()
   }
 
@@ -1257,12 +1393,8 @@ export const useProjectsStore = defineStore('projects', () => {
     }
 
     if (options?.optimistic) {
-      const snapshot = captureSnapshot()
       apply()
-      void save().catch((err) => {
-        console.error('[projects] Error actualizando entregable:', err)
-        restoreSnapshot(snapshot)
-      })
+      void save().catch(() => undefined)
       return
     }
 
@@ -1449,6 +1581,9 @@ export const useProjectsStore = defineStore('projects', () => {
       getProjectMilestones(projectId),
     )
     const existing = getProjectRisks(projectId)
+    // Todas las mutaciones comparten UN guardado (save() hace debounce): antes se
+    // esperaba cada riesgo en serie y el modal de crear tarea quedaba "cargando".
+    const writes: Promise<unknown>[] = []
 
     for (const suggestion of suggestions) {
       const found = existing.find((r) => {
@@ -1472,15 +1607,15 @@ export const useProjectsStore = defineStore('projects', () => {
         if (stripAutoMarker(found.description) !== suggestion.description) {
           updates.description = description
         }
-        if (Object.keys(updates).length) await updateRisk(found.id, updates)
+        if (Object.keys(updates).length) writes.push(updateRisk(found.id, updates))
       } else {
-        await addRisk(projectId, {
+        writes.push(addRisk(projectId, {
           title: suggestion.title,
           description,
           type: suggestion.type,
           severity: suggestion.severity,
           probability: suggestion.probability,
-        })
+        }))
       }
     }
 
@@ -1491,9 +1626,10 @@ export const useProjectsStore = defineStore('projects', () => {
         (s) => s.sourceType === source.type && s.sourceId === source.id,
       )
       if (!stillValid) {
-        await updateRisk(risk.id, { status: 'closed' })
+        writes.push(updateRisk(risk.id, { status: 'closed' }))
       }
     }
+    await Promise.all(writes)
   }
 
   async function addDeliverable(projectId: string, title: string, dueDate?: string | null) {
@@ -2109,6 +2245,7 @@ export const useProjectsStore = defineStore('projects', () => {
     deleteTaskComment,
     updateTask,
     moveTaskToColumn,
+    reorderTasks,
     deleteTask,
     openTaskInBoard,
     addTransaction,

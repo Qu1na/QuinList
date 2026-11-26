@@ -1,7 +1,8 @@
+import { subscribeTables } from '@/lib/realtimeHub'
 import type { ProjectMember, ProjectTeamInvite } from '@/types/projects'
 import type { UserRole } from '@/types'
 import { getMatuClient, isMatuConfigured } from '@/lib/matu'
-import { matuRealtimeRow, matuRealtimeTableChannel, rowBelongsToProject } from '@/lib/matuRealtime'
+import { matuRealtimeRow, rowBelongsToProject } from '@/lib/matuRealtime'
 import { generateId } from '@/utils/permissions'
 import { todayCalendarDate } from '@/utils/datetime'
 
@@ -297,12 +298,13 @@ export async function acceptProjectTeamInvite(
   }
 
   if (existingMember) {
-    await db.from('project_members').eq('id', memberId).update({
+    const { error: updErr } = await db.from('project_members').eq('id', memberId).update({
       role: invite.role,
       can_view_finance: invite.canViewFinance,
       can_manage_tasks: invite.canManageTasks,
       can_manage_team: invite.canManageTeam,
     })
+    if (updErr) throw new Error(updErr.message)
   } else {
     const { error: memberErr } = await db.from('project_members').insert({
       id: memberId,
@@ -314,20 +316,26 @@ export async function acceptProjectTeamInvite(
       can_manage_team: invite.canManageTeam,
       joined_at: joinedAt,
     })
-    if (memberErr) throw new Error(memberErr.message)
+    // Doble clic / dos pestañas: el miembro ya existe → la unión es válida.
+    if (memberErr && !/duplicate|unique|already exists/i.test(memberErr.message)) {
+      throw new Error(memberErr.message)
+    }
   }
 
   if (!existingUse) {
-    await db.from('project_team_invite_uses').insert({
+    // El miembro ya quedó creado: el registro de uso es contable, no debe tumbar la unión.
+    const { error: useErr } = await db.from('project_team_invite_uses').insert({
       id: generateId(),
       invite_id: invite.id,
       user_id: userId,
     })
+    if (useErr) console.warn('[projectInvite] No se registró el uso del enlace:', useErr.message)
 
     const newCount = invite.useCount + 1
     const updates: Record<string, unknown> = { use_count: newCount }
     if (invite.maxUses !== null && newCount >= invite.maxUses) updates.enabled = false
-    await db.from('project_team_invites').eq('id', invite.id).update(updates)
+    const { error: cntErr } = await db.from('project_team_invites').eq('id', invite.id).update(updates)
+    if (cntErr) console.warn('[projectInvite] No se actualizó el contador del enlace:', cntErr.message)
   }
 
   return {
@@ -351,21 +359,10 @@ export function subscribeProjectTeamInvitesRealtime(
 ): () => void {
   if (!isMatuConfigured()) return () => {}
 
-  const db = getMatuClient()
   const tables = ['project_team_invites', 'project_members'] as const
-  const channels = tables.map((table) =>
-    db
-      .channel(matuRealtimeTableChannel(table))
-      .on('postgres_changes', { event: '*', schema: 'public', table }, (raw: unknown) => {
-        const p = raw as Record<string, unknown>
-        const event = String(p.eventType ?? p.action ?? p.event ?? 'INSERT').toUpperCase()
-        const row = matuRealtimeRow(p, event)
-        if (rowBelongsToProject(row, projectId, table)) onChange()
-      })
-      .subscribe(),
-  )
-
-  return () => {
-    channels.forEach((ch) => db.removeChannel(ch))
-  }
+  return subscribeTables(tables, (table, p) => {
+    const event = String(p.eventType ?? p.action ?? p.event ?? 'INSERT').toUpperCase()
+    const row = matuRealtimeRow(p, event)
+    if (rowBelongsToProject(row, projectId, table)) onChange()
+  })
 }

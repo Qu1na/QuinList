@@ -13,6 +13,7 @@ import {
   saveSubscription,
   userFromAccessToken,
 } from './matu.mjs'
+import { registerWidgetRoutes } from './widget.mjs'
 
 const PORT = Number(process.env.BILLING_PORT || 4012)
 const DEFAULT_VIP_CENTS = 700
@@ -126,6 +127,11 @@ function allowAiCall(userId) {
 }
 
 const app = express()
+app.set('trust proxy', 'loopback')
+app.disable('x-powered-by')
+
+// Widget público de soporte (CORS propio, JSON pequeño, rate-limit).
+registerWidgetRoutes(app)
 
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true, service: 'quinlist-billing' })

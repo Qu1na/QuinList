@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { Search, SlidersHorizontal, ArrowUpDown } from '@lucide/vue'
 import { useProjectsStore } from '@/stores/projects'
 import { useProjectUsers } from '@/composables/useProjectUsers'
@@ -14,7 +15,20 @@ const props = defineProps<{ projectId: string }>()
 const projectsStore = useProjectsStore()
 const { resolveUser } = useProjectUsers()
 
+const route = useRoute()
+const router = useRouter()
 const selectedTaskId = ref<string | null>(null)
+
+watch(
+  () => route.query.task,
+  (taskId) => {
+    if (typeof taskId !== 'string' || !taskId) return
+    selectedTaskId.value = taskId
+    const { task: _task, ...rest } = route.query
+    void router.replace({ query: rest })
+  },
+  { immediate: true },
+)
 const search = ref('')
 const showFilters = ref(false)
 const showSort = ref(false)

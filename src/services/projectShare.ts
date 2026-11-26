@@ -1,6 +1,6 @@
+import { subscribeTable } from '@/lib/realtimeHub'
 import type { ProjectShareLink } from '@/types/projects'
 import { getMatuClient, isMatuConfigured } from '@/lib/matu'
-import { matuRealtimeTableChannel } from '@/lib/matuRealtime'
 import { generateId } from '@/utils/permissions'
 
 const LOCAL_KEY = 'quinlist_project_share_links'
@@ -150,15 +150,5 @@ export async function resolveProjectShareToken(token: string): Promise<ProjectSh
 export function subscribeProjectShareRealtime(onChange: () => void): () => void {
   if (!isMatuConfigured()) return () => {}
 
-  const db = getMatuClient()
-  const channel = db
-    .channel(matuRealtimeTableChannel('project_share_links'))
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'project_share_links' }, () => {
-      onChange()
-    })
-    .subscribe()
-
-  return () => {
-    db.removeChannel(channel)
-  }
+  return subscribeTable('project_share_links', () => onChange())
 }

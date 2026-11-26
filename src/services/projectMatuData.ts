@@ -30,11 +30,8 @@ import {
   isTableMissing,
   markTableMissing,
 } from '@/lib/matuTables'
-import {
-  matuRealtimeRow,
-  matuRealtimeTableChannel,
-  payloadBelongsToProject,
-} from '@/lib/matuRealtime'
+import { matuRealtimeRow, payloadBelongsToProject } from '@/lib/matuRealtime'
+import { subscribeTables } from '@/lib/realtimeHub'
 
 /** Browser ≈6 connections/host; keep headroom for realtime + UI fetches. */
 const SAVE_CONCURRENCY = 4
@@ -74,28 +71,14 @@ async function saveRecord(
     const db = getMatuClient()
     const { id: _id, ...updateData } = data
 
-    // Known rows (loaded or previously saved) → single UPDATE, no SELECT.
+    // Filas conocidas (cargadas o ya guardadas) → un solo UPDATE.
     if (isKnownRecord(table, id)) {
       const { error } = await db.from(table).eq('id', id).update(updateData)
       if (error) throw new Error(error.message)
       return
     }
 
-    const { data: existing, error: findErr } = await db
-      .from(table)
-      .select('id')
-      .eq('id', id)
-      .maybeSingle()
-
-    if (findErr) throw new Error(findErr.message)
-
-    if (existing) {
-      const { error } = await db.from(table).eq('id', id).update(updateData)
-      if (error) throw new Error(error.message)
-      markKnownRecord(table, id)
-      return
-    }
-
+    // Filas nuevas → INSERT directo (antes: SELECT + INSERT = 2 viajes).
     const { error: insertErr } = await db.from(table).insert(data)
     if (!insertErr) {
       markKnownRecord(table, id)
@@ -875,12 +858,24 @@ function rowForCollection(
   }
 }
 
+export interface DirtyRecordResult {
+  collection: ProjectsSyncCollection
+  id: string
+  /** Fingerprint (JSON) del registro que se intentó escribir. */
+  written: string
+  error: unknown | null
+}
+
 /**
- * Upsert only the records that changed — used for routine UI saves
- * (e.g. moving one task should not rewrite every milestone/activity).
+ * Escribe SOLO los registros que cambiaron. Cada registro es independiente:
+ * un fallo (p. ej. una actividad) ya no tumba el guardado de una tarea.
  */
-export async function syncDirtyProjectsToMatu(dirty: DirtyProjectsPatch): Promise<void> {
+export async function syncDirtyProjectsToMatu(
+  dirty: DirtyProjectsPatch,
+  fingerprints?: Partial<Record<ProjectsSyncCollection, Map<string, string>>>,
+): Promise<DirtyRecordResult[]> {
   const ops: Array<() => Promise<void>> = []
+  const results: DirtyRecordResult[] = []
 
   for (const key of Object.keys(COLLECTION_TO_TABLE) as ProjectsSyncCollection[]) {
     const items = dirty[key]
@@ -888,15 +883,26 @@ export async function syncDirtyProjectsToMatu(dirty: DirtyProjectsPatch): Promis
     const table = COLLECTION_TO_TABLE[key]
     for (const item of items) {
       const row = rowForCollection(key, item)
-      if (key === 'taskComments') {
-        ops.push(() => saveRecordSafe(table, item.id, row))
-      } else {
-        ops.push(() => saveRecord(table, item.id, row))
+      const result: DirtyRecordResult = {
+        collection: key,
+        id: item.id,
+        written: fingerprints?.[key]?.get(item.id) ?? JSON.stringify(item),
+        error: null,
       }
+      results.push(result)
+      const write = key === 'taskComments' ? saveRecordSafe : saveRecord
+      ops.push(async () => {
+        try {
+          await write(table, item.id, row)
+        } catch (err) {
+          result.error = err
+        }
+      })
     }
   }
 
   await runSaveOps(ops)
+  return results
 }
 
 export async function syncProjectToMatu(
@@ -1013,21 +1019,7 @@ const PROJECT_TABLES = [
 
 export function subscribeProjectsRealtime(onChange: () => void): () => void {
   if (!isMatuConfigured()) return () => {}
-
-  const db = getMatuClient()
-  const tables = ['projects', ...realtimeEntityTables()]
-  const channels = tables.map((table) =>
-    db
-      .channel(matuRealtimeTableChannel(table))
-      .on('postgres_changes', { event: '*', schema: 'public', table }, () => {
-        onChange()
-      })
-      .subscribe(),
-  )
-
-  return () => {
-    channels.forEach((ch) => db.removeChannel(ch))
-  }
+  return subscribeTables(['projects', ...realtimeEntityTables()], () => onChange())
 }
 
 const PROJECT_ENTITY_TABLES = PROJECT_TABLES.filter((t) => t !== 'projects')
@@ -1044,24 +1036,11 @@ export function subscribeProjectDataRealtime(
   onChange: () => void,
 ): () => void {
   if (!isMatuConfigured()) return () => {}
-
-  const db = getMatuClient()
-  const tables = ['projects', ...realtimeEntityTables()]
-
-  const channels = tables.map((table) =>
-    db
-      .channel(matuRealtimeTableChannel(table))
-      .on('postgres_changes', { event: '*', schema: 'public', table }, (raw: unknown) => {
-        const payload = normalizeRealtimePayload(raw, table)
-        if (!payload || !payloadBelongsToProject(payload, projectId)) return
-        onChange()
-      })
-      .subscribe(),
-  )
-
-  return () => {
-    channels.forEach((ch) => db.removeChannel(ch))
-  }
+  return subscribeTables(['projects', ...realtimeEntityTables()], (table, raw) => {
+    const payload = normalizeRealtimePayload(raw, table)
+    if (!payload || !payloadBelongsToProject(payload, projectId)) return
+    onChange()
+  })
 }
 
 export function isProjectsMatuEnabled(): boolean {
@@ -1193,24 +1172,11 @@ export function subscribeProjectIncrementalRealtime(
   onPayload: (payload: import('@/types/collaboration').RealtimeChangePayload) => void,
 ): () => void {
   if (!isMatuConfigured()) return () => {}
-
-  const db = getMatuClient()
-  const tables = ['projects', ...realtimeEntityTables()]
-
-  const channels = tables.map((table) =>
-    db
-      .channel(matuRealtimeTableChannel(table))
-      .on('postgres_changes', { event: '*', schema: 'public', table }, (raw: unknown) => {
-        const payload = normalizeRealtimePayload(raw, table)
-        if (!payload || !payloadBelongsToProject(payload, projectId)) return
-        onPayload(payload)
-      })
-      .subscribe(),
-  )
-
-  return () => {
-    channels.forEach((ch) => db.removeChannel(ch))
-  }
+  return subscribeTables(['projects', ...realtimeEntityTables()], (table, raw) => {
+    const payload = normalizeRealtimePayload(raw, table)
+    if (!payload || !payloadBelongsToProject(payload, projectId)) return
+    onPayload(payload)
+  })
 }
 
 function payloadBelongsToAnyProject(
@@ -1218,36 +1184,33 @@ function payloadBelongsToAnyProject(
   projectIds: Set<string>,
 ): boolean {
   if (projectIds.size === 0) return false
-  for (const projectId of projectIds) {
-    if (payloadBelongsToProject(payload, projectId)) return true
+  if (payload.table === 'projects') {
+    const row = payload.event === 'DELETE' ? (payload.old ?? payload.new) : payload.new
+    return Boolean(row && projectIds.has(String(row.id)))
   }
-  return false
+  const row = payload.event === 'DELETE' ? (payload.old ?? payload.new) : payload.new
+  const pid = row ? (row.project_id ?? row.projectId) : null
+  return typeof pid === 'string' && projectIds.has(pid)
 }
 
-/** Realtime incremental para todos los proyectos visibles en un workspace. */
+/**
+ * Realtime incremental para todos los proyectos visibles en un workspace.
+ * `getProjectIds` se consulta por evento (O(1) con Set) — sin recargas completas.
+ */
 export function subscribeWorkspaceProjectsRealtime(
-  getProjectIds: () => string[],
+  getProjectIds: () => Set<string>,
   onPayload: (payload: import('@/types/collaboration').RealtimeChangePayload) => void,
 ): () => void {
   if (!isMatuConfigured()) return () => {}
+  return subscribeTables(['projects', ...realtimeEntityTables()], (table, raw) => {
+    const payload = normalizeRealtimePayload(raw, table)
+    if (!payload) return
+    if (!payloadBelongsToAnyProject(payload, getProjectIds())) return
+    onPayload(payload)
+  })
+}
 
-  const db = getMatuClient()
-  const tables = ['projects', ...realtimeEntityTables()]
-
-  const channels = tables.map((table) =>
-    db
-      .channel(matuRealtimeTableChannel(table))
-      .on('postgres_changes', { event: '*', schema: 'public', table }, (raw: unknown) => {
-        const payload = normalizeRealtimePayload(raw, table)
-        if (!payload) return
-        const ids = new Set(getProjectIds())
-        if (!payloadBelongsToAnyProject(payload, ids)) return
-        onPayload(payload)
-      })
-      .subscribe(),
-  )
-
-  return () => {
-    channels.forEach((ch) => db.removeChannel(ch))
-  }
+/** Marca una fila llegada por realtime como existente (el próximo guardado será UPDATE directo). */
+export function markRowKnown(table: string, id: string) {
+  markKnownRecord(table, id)
 }

@@ -314,4 +314,5 @@ export type ProjectDetailTab =
   | 'files'
   | 'activity'
   | 'reports'
+  | 'support'
   | 'settings'

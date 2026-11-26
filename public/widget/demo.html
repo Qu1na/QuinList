@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>QuinList · Diseños del widget de soporte</title>
+  <style>
+    :root { color-scheme: light; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; color: #172b4d; background: #f7f8f9; }
+    body.dark { background: #161a1d; color: #dee4ea; }
+    header { padding: 28px 32px 8px; max-width: 1100px; margin: 0 auto; }
+    h1 { margin: 0 0 6px; font-size: 24px; }
+    p.lead { margin: 0; color: #626f86; }
+    body.dark p.lead { color: #9fadbc; }
+    .controls { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-end; padding: 18px 32px; max-width: 1100px; margin: 0 auto; }
+    .group { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; color: #44546f; }
+    body.dark .group { color: #9fadbc; }
+    .seg { display: inline-flex; border: 1px solid #dcdfe4; border-radius: 10px; overflow: hidden; background: #fff; }
+    body.dark .seg { background: #22272b; border-color: #38414a; }
+    .seg button { border: 0; background: transparent; padding: 8px 14px; font: inherit; font-weight: 600; color: inherit; cursor: pointer; }
+    .seg button[aria-pressed='true'] { background: var(--c, #0c66e4); color: #fff; }
+    input[type='color'] { width: 44px; height: 36px; border: 1px solid #dcdfe4; border-radius: 8px; padding: 2px; background: #fff; }
+    main { max-width: 1100px; margin: 0 auto; padding: 8px 32px 120px; display: grid; grid-template-columns: 1.2fr 1fr; gap: 24px; }
+    .fake { background: #fff; border: 1px solid #dcdfe4; border-radius: 16px; padding: 24px; min-height: 420px; }
+    body.dark .fake { background: #1d2125; border-color: #38414a; }
+    .fake h2 { margin: 0 0 12px; font-size: 18px; }
+    .bar { height: 12px; border-radius: 6px; background: #ebecf0; margin: 10px 0; }
+    body.dark .bar { background: #2c333a; }
+    .note { font-size: 13px; color: #626f86; background: #e9f2ff; border-radius: 10px; padding: 12px 14px; }
+    body.dark .note { background: #1c2b41; color: #9fadbc; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+    @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Widget de soporte · Diseños</h1>
+    <p class="lead">Prueba los 3 diseños. Con <code>?key=qlw_…</code> los tickets se crean de verdad como tareas; sin clave funciona en modo vista previa.</p>
+  </header>
+
+  <section class="controls" aria-label="Opciones de diseño">
+    <div class="group">Diseño
+      <div class="seg" data-group="layout">
+        <button type="button" data-value="bubble" aria-pressed="true">Burbuja</button>
+        <button type="button" data-value="tab" aria-pressed="false">Pestaña lateral</button>
+        <button type="button" data-value="inline" aria-pressed="false">Embebido</button>
+      </div>
+    </div>
+    <div class="group">Tema
+      <div class="seg" data-group="theme">
+        <button type="button" data-value="light" aria-pressed="true">Claro</button>
+        <button type="button" data-value="dark" aria-pressed="false">Oscuro</button>
+      </div>
+    </div>
+    <div class="group">Posición
+      <div class="seg" data-group="position">
+        <button type="button" data-value="right" aria-pressed="true">Derecha</button>
+        <button type="button" data-value="left" aria-pressed="false">Izquierda</button>
+      </div>
+    </div>
+    <div class="group">Usuario
+      <div class="seg" data-group="user">
+        <button type="button" data-value="known" aria-pressed="true">Identificado</button>
+        <button type="button" data-value="anon" aria-pressed="false">Anónimo</button>
+      </div>
+    </div>
+    <label class="group">Color <input id="color" type="color" value="#0c66e4" /></label>
+  </section>
+
+  <main>
+    <div class="fake" aria-hidden="true">
+      <h2>Software de tu cliente</h2>
+      <div class="bar" style="width: 80%"></div>
+      <div class="bar" style="width: 65%"></div>
+      <div class="bar" style="width: 90%"></div>
+      <div class="bar" style="width: 40%"></div>
+      <div class="bar" style="width: 72%"></div>
+      <div class="bar" style="width: 55%"></div>
+    </div>
+    <div>
+      <div id="soporte-quinlist"></div>
+      <p class="note" id="hint">El widget aparece en la esquina inferior. En modo “Embebido” se dibuja aquí.</p>
+    </div>
+  </main>
+
+  <script src="./quinlist-widget.js" data-auto="false"></script>
+  <script>
+    (function () {
+      var params = new URLSearchParams(location.search)
+      var key = params.get('key') || ''
+      var state = { layout: 'bubble', theme: 'light', position: 'right', user: 'known', color: '#0c66e4' }
+
+      function mount() {
+        document.body.classList.toggle('dark', state.theme === 'dark')
+        document.documentElement.style.setProperty('--c', state.color)
+        document.getElementById('hint').style.display = state.layout === 'inline' ? 'none' : ''
+        QuinListWidget.init({
+          key: key,
+          preview: !key,
+          layout: state.layout,
+          target: '#soporte-quinlist',
+          theme: state.theme,
+          position: state.position,
+          color: state.color,
+          user: state.user === 'known'
+            ? { name: 'Ana Gómez', email: 'ana@cliente-demo.com', company: 'Cliente Demo S.A.S', id: 'usr_42' }
+            : {},
+          metadata: { plan: 'Pro', appVersion: '3.4.1' },
+        }).then(function () {
+          if (state.layout !== 'inline') QuinListWidget.open()
+        })
+      }
+
+      document.querySelectorAll('.seg').forEach(function (seg) {
+        seg.addEventListener('click', function (e) {
+          var btn = e.target.closest('button')
+          if (!btn) return
+          seg.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String(b === btn)) })
+          state[seg.getAttribute('data-group')] = btn.getAttribute('data-value')
+          mount()
+        })
+      })
+      document.getElementById('color').addEventListener('change', function (e) {
+        state.color = e.target.value
+        mount()
+      })
+      window.addEventListener('quinlist:ticket-created', function (e) {
+        console.log('Ticket creado:', e.detail.ticketId)
+      })
+      mount()
+    })()
+  </script>
+</body>
+</html>

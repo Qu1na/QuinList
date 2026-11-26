@@ -18,6 +18,7 @@ import {
   BarChart3,
   Settings,
   MessageSquare,
+  LifeBuoy,
   ChevronRight,
   Menu,
   X,
@@ -105,6 +106,7 @@ const tabGroups: { label: string; tabs: { id: ProjectDetailTab; label: string; i
       { id: 'milestones', label: 'Hitos', icon: Flag },
       { id: 'deliverables', label: 'Entregables', icon: Package },
       { id: 'notes', label: 'Bitácora', icon: StickyNote },
+      { id: 'support', label: 'Widgets', icon: LifeBuoy },
     ],
   },
   {
@@ -170,6 +172,9 @@ const tabBadges = computed((): Partial<Record<ProjectDetailTab, number>> => {
   const files = projectsStore.getProjectFiles(pid).length
   const team = projectsStore.getProjectMembers(pid).length
   const scheduled = tasks.filter((t) => t.startDate || t.dueDate).length
+  const openTickets = tasks.filter(
+    (t) => t.status !== 'done' && t.title.startsWith('[Soporte]'),
+  ).length
 
   return {
     tasks: pendingTasks || undefined,
@@ -182,6 +187,7 @@ const tabBadges = computed((): Partial<Record<ProjectDetailTab, number>> => {
     documents: docs || undefined,
     files: files || undefined,
     team: team || undefined,
+    support: openTickets || undefined,
   }
 })
 

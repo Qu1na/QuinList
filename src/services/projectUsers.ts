@@ -1,8 +1,8 @@
+import { subscribeTable, subscribeTables } from '@/lib/realtimeHub'
 import type { User } from '@/types'
-import { getMatuClient, isMatuConfigured } from '@/lib/matu'
+import { isMatuConfigured } from '@/lib/matu'
 import {
   matuRealtimeRow,
-  matuRealtimeTableChannel,
   rowBelongsToProject,
 } from '@/lib/matuRealtime'
 import { loadProfilesByIds } from '@/services/boardShare'
@@ -86,7 +86,7 @@ export async function ensureProjectUserProfiles(projectId: string): Promise<void
   }
 }
 
-let profilesChannel: ReturnType<ReturnType<typeof getMatuClient>['channel']> | null = null
+let profilesChannel: (() => void) | null = null
 let profilesSubscribers = 0
 const profileListeners = new Set<(user: User) => void>()
 
@@ -106,18 +106,14 @@ export function subscribeProfilesRealtime(onUser: (user: User) => void): () => v
   profilesSubscribers += 1
 
   if (!profilesChannel) {
-    const db = getMatuClient()
-    profilesChannel = db
-      .channel(matuRealtimeTableChannel('profiles'))
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, dispatchProfile)
-      .subscribe()
+    profilesChannel = subscribeTable('profiles', (raw) => dispatchProfile(raw))
   }
 
   return () => {
     profileListeners.delete(onUser)
     profilesSubscribers = Math.max(0, profilesSubscribers - 1)
     if (profilesSubscribers === 0 && profilesChannel) {
-      getMatuClient().removeChannel(profilesChannel)
+      profilesChannel()
       profilesChannel = null
     }
   }
@@ -139,26 +135,19 @@ export function subscribeProjectTeamRealtime(
     onChange()
   })
 
-  const db = getMatuClient()
   const inviteTables = ['project_team_invites', 'project_team_invite_uses'] as const
-  const teamInviteChannels = inviteTables.map((table) =>
-    db
-      .channel(matuRealtimeTableChannel(table))
-      .on('postgres_changes', { event: '*', schema: 'public', table }, (raw: unknown) => {
-        const p = raw as Record<string, unknown>
-        const event = String(p.eventType ?? p.action ?? p.event ?? 'INSERT').toUpperCase()
-        const row = matuRealtimeRow(p, event)
-        if (table === 'project_team_invite_uses' || rowBelongsToProject(row, projectId, table)) {
-          onChange()
-        }
-      })
-      .subscribe(),
-  )
+  const unsubInvites = subscribeTables(inviteTables, (table, p) => {
+    const event = String(p.eventType ?? p.action ?? p.event ?? 'INSERT').toUpperCase()
+    const row = matuRealtimeRow(p, event)
+    if (table === 'project_team_invite_uses' || rowBelongsToProject(row, projectId, table)) {
+      onChange()
+    }
+  })
 
   return () => {
     unsubData()
     unsubProfiles()
-    teamInviteChannels.forEach((ch) => db.removeChannel(ch))
+    unsubInvites()
   }
 }
 

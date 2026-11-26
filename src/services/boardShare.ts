@@ -1,3 +1,4 @@
+import { subscribeTables } from '@/lib/realtimeHub'
 import type {
   BoardInvite,
   BoardInviteType,
@@ -6,7 +7,7 @@ import type {
   BoardShareRole,
   User,
 } from '@/types'
-import { matuRealtimeRow, matuRealtimeTableChannel, rowBelongsToBoard } from '@/lib/matuRealtime'
+import { matuRealtimeRow, rowBelongsToBoard } from '@/lib/matuRealtime'
 import { getMatuClient, isMatuConfigured } from '@/lib/matu'
 import { generateId, roleLabel } from '@/utils/permissions'
 import type { UserRole } from '@/types'
@@ -564,24 +565,12 @@ export function subscribeBoardShareRealtime(
 ): () => void {
   if (!isMatuConfigured()) return () => {}
 
-  const db = getMatuClient()
   const tables = ['board_invites', 'board_members', 'board_invite_uses']
-
-  const channels = tables.map((table) => {
-    return db
-      .channel(matuRealtimeTableChannel(table))
-      .on('postgres_changes', { event: '*', schema: 'public', table }, (raw: unknown) => {
-        const p = raw as Record<string, unknown>
-        const event = String(p.eventType ?? p.action ?? p.event ?? 'INSERT').toUpperCase()
-        const row = matuRealtimeRow(p, event)
-        if (table === 'board_invite_uses' || rowBelongsToBoard(row, boardId)) {
-          onChange()
-        }
-      })
-      .subscribe()
+  return subscribeTables(tables, (table, p) => {
+    const event = String(p.eventType ?? p.action ?? p.event ?? 'INSERT').toUpperCase()
+    const row = matuRealtimeRow(p, event)
+    if (table === 'board_invite_uses' || rowBelongsToBoard(row, boardId)) {
+      onChange()
+    }
   })
-
-  return () => {
-    channels.forEach((ch) => db.removeChannel(ch))
-  }
 }

@@ -1,7 +1,8 @@
+import { subscribeTable } from '@/lib/realtimeHub'
 import type { PlanOffer } from '@/config/plans'
 import { VIP_PRICE_USD } from '@/config/plans'
 import { getMatuClient, isMatuConfigured } from '@/lib/matu'
-import { matuRealtimeRow, matuRealtimeTableChannel } from '@/lib/matuRealtime'
+import { matuRealtimeRow } from '@/lib/matuRealtime'
 import { isMissingTableError, markTableMissing } from '@/lib/matuTables'
 
 export interface BillingRecord {
@@ -156,25 +157,12 @@ export function subscribeBillingRealtime(
 ): () => void {
   if (!isMatuConfigured()) return () => {}
 
-  const db = getMatuClient()
-  const channel = db
-    .channel(matuRealtimeTableChannel('billing_subscriptions'))
-    .on(
-      'postgres_changes',
-      { event: '*', schema: 'public', table: 'billing_subscriptions' },
-      (raw: unknown) => {
-        const p = raw as Record<string, unknown>
-        const event = String(p.eventType ?? p.action ?? 'UPDATE').toUpperCase()
-        const row = matuRealtimeRow(p, event) as DbBillingRow | undefined
-        if (!row || row.user_id !== userId) return
-        onChange(fromRow(row))
-      },
-    )
-    .subscribe()
-
-  return () => {
-    db.removeChannel(channel)
-  }
+  return subscribeTable('billing_subscriptions', (p) => {
+    const event = String(p.eventType ?? p.action ?? 'UPDATE').toUpperCase()
+    const row = matuRealtimeRow(p, event) as DbBillingRow | undefined
+    if (!row || row.user_id !== userId) return
+    onChange(fromRow(row))
+  })
 }
 
 export async function cancelVipAtPeriodEnd(): Promise<void> {

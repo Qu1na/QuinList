@@ -1,3 +1,4 @@
+import { subscribeTable, subscribeTables } from '@/lib/realtimeHub'
 import type {
   Board,
   Card,
@@ -8,7 +9,7 @@ import type {
   Workspace,
   WorkspaceMember,
 } from '@/types'
-import { matuRealtimeRow, matuRealtimeTableChannel, rowUserId } from '@/lib/matuRealtime'
+import { matuRealtimeRow, rowUserId } from '@/lib/matuRealtime'
 import { getMatuClient, isMatuConfigured } from '@/lib/matu'
 import { toJsonb, fromJsonb } from '@/lib/dbJson'
 import { generateId } from '@/utils/permissions'
@@ -756,30 +757,48 @@ export async function syncBoardLists(board: Board): Promise<void> {
   await syncListPositions(board.lists)
 }
 
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
+
+async function findProfileByEmail(email: string): Promise<DbProfile | null> {
+  const db = getMatuClient()
+  const normalized = email.trim().toLowerCase()
+  const { data, error } = await db
+    .from('profiles')
+    .select('id, email')
+    .eq('email', normalized)
+    .maybeSingle()
+  if (error) throw new Error(error.message)
+  if (data) return data as DbProfile
+  // Perfiles antiguos guardados con mayúsculas.
+  const raw = email.trim()
+  if (raw === normalized) return null
+  const { data: again } = await db.from('profiles').select('id, email').eq('email', raw).maybeSingle()
+  return (again as DbProfile | null) ?? null
+}
+
+export type InviteMemberResult = 'added' | 'invited' | 'already_invited'
+
 export async function inviteMember(
   workspaceId: string,
   email: string,
   role: UserRole,
   invitedBy: string,
-): Promise<void> {
+): Promise<InviteMemberResult> {
   const db = getMatuClient()
   const normalized = email.trim().toLowerCase()
+  if (!EMAIL_RE.test(normalized)) throw new Error('Ingresa un correo electrónico válido')
+  if (role === 'owner') throw new Error('No se puede invitar con rol de propietario')
 
-  const { data: existing } = await db
-    .from('profiles')
-    .select('id, email')
-    .eq('email', normalized)
-    .maybeSingle()
+  const profile = await findProfileByEmail(normalized)
 
-  if (existing) {
-    const profile = existing as DbProfile
-    const { data: member } = await db
+  if (profile) {
+    const { data: member, error: memberErr } = await db
       .from('workspace_members')
       .select('id')
       .eq('workspace_id', workspaceId)
       .eq('user_id', profile.id)
       .maybeSingle()
-
+    if (memberErr) throw new Error(memberErr.message)
     if (member) throw new Error('Este usuario ya es miembro del espacio')
 
     const { error } = await db.from('workspace_members').insert({
@@ -789,11 +808,32 @@ export async function inviteMember(
       role,
       joined_at: todayCalendarDate(),
     })
-    if (error) throw new Error(error.message)
-    return
+    if (error) {
+      // Doble clic / dos pestañas: el miembro ya quedó creado.
+      if (/duplicate|unique|already exists/i.test(error.message)) return 'added'
+      throw new Error(error.message)
+    }
+    return 'added'
   }
 
-  const { error } = await db.from('workspace_invites').upsert({
+  const { data: pending, error: pendingErr } = await db
+    .from('workspace_invites')
+    .select('id')
+    .eq('workspace_id', workspaceId)
+    .eq('email', normalized)
+    .eq('status', 'pending')
+    .maybeSingle()
+  if (pendingErr) throw new Error(pendingErr.message)
+  if (pending) {
+    const { error } = await db
+      .from('workspace_invites')
+      .eq('id', (pending as { id: string }).id)
+      .update({ role })
+    if (error) throw new Error(error.message)
+    return 'already_invited'
+  }
+
+  const { error } = await db.from('workspace_invites').insert({
     id: generateId(),
     workspace_id: workspaceId,
     email: normalized,
@@ -802,6 +842,7 @@ export async function inviteMember(
     status: 'pending',
   })
   if (error) throw new Error(error.message)
+  return 'invited'
 }
 
 export async function updateWorkspaceMemberRole(
@@ -862,14 +903,31 @@ export async function acceptPendingInvites(userId: string, email: string): Promi
   if (error || !invites?.length) return
 
   for (const inv of invites as { id: string; workspace_id: string; role: UserRole }[]) {
-    await db.from('workspace_members').insert({
-      id: generateId(),
-      workspace_id: inv.workspace_id,
-      user_id: userId,
-      role: inv.role,
-      joined_at: todayCalendarDate(),
-    })
-    await db.from('workspace_invites').eq('id', inv.id).update({ status: 'accepted' })
+    try {
+      const { data: existing } = await db
+        .from('workspace_members')
+        .select('id')
+        .eq('workspace_id', inv.workspace_id)
+        .eq('user_id', userId)
+        .maybeSingle()
+
+      if (!existing) {
+        const { error: insErr } = await db.from('workspace_members').insert({
+          id: generateId(),
+          workspace_id: inv.workspace_id,
+          user_id: userId,
+          role: inv.role === 'owner' ? 'member' : inv.role,
+          joined_at: todayCalendarDate(),
+        })
+        if (insErr && !/duplicate|unique|already exists/i.test(insErr.message)) {
+          throw new Error(insErr.message)
+        }
+      }
+      await db.from('workspace_invites').eq('id', inv.id).update({ status: 'accepted' })
+    } catch (err) {
+      // Una invitación rota no debe bloquear el registro ni las demás.
+      console.warn('[invites] No se pudo aceptar la invitación', inv.id, err)
+    }
   }
 }
 
@@ -961,28 +1019,23 @@ export function subscribeNotificationsRealtime(
 ): () => void {
   if (!isMatuConfigured()) return () => {}
 
-  const db = getMatuClient()
-  const channel = db
-    .channel('notifications')
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications' }, (raw: unknown) => {
-      const p = raw as Record<string, unknown>
-      const event = String(p.eventType ?? p.action ?? 'INSERT').toUpperCase()
-      const row = matuRealtimeRow(p, event)
-      if (rowUserId(row) === userId) onChange()
-    })
-    .subscribe()
+  return subscribeTable('notifications', (p) => {
+    const event = String(p.eventType ?? p.action ?? 'INSERT').toUpperCase()
+    const row = matuRealtimeRow(p, event)
+    if (rowUserId(row) === userId) onChange()
+  })
+}
 
-  return () => {
-    db.removeChannel(channel)
-  }
+/** Convierte una fila realtime de `cards` en Card (para aplicar cambios incrementales). */
+export function cardFromRow(row: Record<string, unknown>): Card {
+  return toCard(row as unknown as DbCard)
 }
 
 export function subscribeRealtime(
-  onChange: (table: string) => void,
+  onChange: (table: string, raw: Record<string, unknown>) => void,
 ): () => void {
   if (!isMatuConfigured()) return () => {}
 
-  const db = getMatuClient()
   // Solo tablas estructurales — presence, chat y notificaciones tienen stores dedicados.
   const tables = [
     'cards',
@@ -994,18 +1047,7 @@ export function subscribeRealtime(
     'board_invite_uses',
   ]
 
-  const channels = tables.map((table) =>
-    db
-      .channel(matuRealtimeTableChannel(table))
-      .on('postgres_changes', { event: '*', schema: 'public', table }, () => {
-        onChange(table)
-      })
-      .subscribe(),
-  )
-
-  return () => {
-    channels.forEach((ch) => db.removeChannel(ch))
-  }
+  return subscribeTables(tables, (table, raw) => onChange(table, raw))
 }
 
 export function profileFromAuth(

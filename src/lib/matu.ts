@@ -232,6 +232,16 @@ export function applyMatuAuthSession(
 
 type BuilderFilter = { column: string; operator: string; value: unknown }
 
+/** Tiempo máximo por petición a MatuDB (lecturas y escrituras). */
+export const MATU_REQUEST_TIMEOUT_MS = 15_000
+
+function requestTimeoutSignal(): AbortSignal | undefined {
+  if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+    return AbortSignal.timeout(MATU_REQUEST_TIMEOUT_MS)
+  }
+  return undefined
+}
+
 /**
  * Parche runtime para `@devjuanes/matuclient` v2.x contra db.matudb.com:
  *
@@ -307,6 +317,8 @@ function patchMatuClient(matu: MatuDBClient) {
         return originalFetch(url, {
           ...init,
           headers: dataHeaders(init?.headers),
+          // Nunca dejar un modal "cargando" para siempre por un socket colgado.
+          signal: init?.signal ?? requestTimeoutSignal(),
         })
       }
     }
@@ -327,6 +339,7 @@ function patchMatuClient(matu: MatuDBClient) {
           method: 'PUT',
           headers: dataHeaders(),
           body: JSON.stringify({ data, filters }),
+          signal: requestTimeoutSignal(),
         })
         const json = (await res.json().catch(() => ({}))) as {
           message?: string

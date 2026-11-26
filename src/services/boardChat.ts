@@ -1,3 +1,4 @@
+import { subscribeTable } from '@/lib/realtimeHub'
 import type { BoardMessage, ChatAttachment } from '@/types'
 import { getMatuClient, isMatuConfigured } from '@/lib/matu'
 import { fromJsonb, toJsonb, toJsonbOrNull } from '@/lib/dbJson'
@@ -159,14 +160,6 @@ export function subscribeBoardChatRealtime(
     onEvent(event, rowToMessage(row))
   }
 
-  const channel = db
-    .channel('board_messages')
-    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'board_messages' }, handle)
-    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'board_messages' }, handle)
-    .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'board_messages' }, handle)
-    .subscribe()
-
-  return () => {
-    db.removeChannel(channel)
-  }
+  void db
+  return subscribeTable('board_messages', (raw) => handle(raw as Parameters<typeof handle>[0]))
 }

@@ -72,8 +72,6 @@ watch(isDragging, (dragging) => {
   if (!dragging) syncColumns()
 })
 
-let pendingMove: Promise<void> | null = null
-
 function onDragStart() {
   isDragging.value = true
   beginKanbanDrag()
@@ -82,10 +80,11 @@ function onDragStart() {
 
 function onDragEnd() {
   endKanbanDrag()
-  void (pendingMove ?? Promise.resolve()).finally(() => {
-    isDragging.value = false
-    void setPresenceActivity('online')
-  })
+  // El store ya se actualizó de forma síncrona (optimista) en onChange, así que
+  // no esperamos a la red: antes las columnas quedaban congeladas hasta que
+  // respondía el servidor y cualquier evento intermedio las hacía "rebotar".
+  isDragging.value = false
+  void setPresenceActivity('online')
 }
 
 function onChange(
@@ -96,16 +95,12 @@ function onChange(
   },
 ) {
   if (evt.added) {
-    pendingMove = projectsStore
-      .moveTaskToColumn(evt.added.element.id, col)
-      .catch(() => undefined)
+    void projectsStore.moveTaskToColumn(evt.added.element.id, col).catch(() => undefined)
     return
   }
   if (evt.moved) {
-    pendingMove = projectsStore
-      .updateTask(evt.moved.element.id, { position: evt.moved.newIndex })
-      .then(() => undefined)
-      .catch(() => undefined)
+    const ordered = columnTasks.value[col] ?? []
+    void projectsStore.reorderTasks(ordered.map((t) => t.id)).catch(() => undefined)
   }
 }
 

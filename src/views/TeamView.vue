@@ -88,23 +88,27 @@ onMounted(() => {
 })
 
 async function sendInvite() {
+  if (inviting.value) return
   inviteError.value = ''
   inviteSuccess.value = ''
 
-  const allowed = await billing.requestInviteTeam()
-  if (!allowed) return
-
-  if (!inviteEmail.value.trim()) {
+  const email = inviteEmail.value.trim()
+  if (!email) {
     inviteError.value = 'Ingresa un correo electrónico'
     return
   }
 
   inviting.value = true
   try {
-    await store.inviteTeamMember(inviteEmail.value.trim(), inviteRole.value)
-    inviteSuccess.value = `Invitación enviada a ${inviteEmail.value.trim()}`
+    const result = await store.inviteTeamMember(email, inviteRole.value)
+    inviteSuccess.value =
+      result === 'added'
+        ? `${email} ya tenía cuenta y se añadió al espacio`
+        : result === 'already_invited'
+          ? `Ya había una invitación pendiente para ${email}; se actualizó el rol`
+          : `Invitación enviada a ${email}. Se unirá al registrarse con ese correo`
     inviteEmail.value = ''
-    await ensureWorkspaceMemberProfiles()
+    void ensureWorkspaceMemberProfiles()
   } catch (err) {
     inviteError.value = err instanceof Error ? err.message : 'No se pudo enviar la invitación'
   } finally {

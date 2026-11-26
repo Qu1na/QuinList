@@ -1,6 +1,6 @@
+import { subscribeTable } from '@/lib/realtimeHub'
 import { getMatuClient, isMatuConfigured } from '@/lib/matu'
 import { fromJsonb, toJsonb } from '@/lib/dbJson'
-import { matuRealtimeTableChannel } from '@/lib/matuRealtime'
 import { clearTableMissing, isMissingTableError, isTableMissing, markTableMissing } from '@/lib/matuTables'
 import type { ChatReadReceipt } from '@/types/chat'
 
@@ -68,12 +68,6 @@ export function subscribeProjectChatReadState(
   onChange: () => void,
 ): () => void {
   if (useLocalRead()) return () => {}
-  const db = getMatuClient()
-  const channel = db
-    .channel(matuRealtimeTableChannel('project_chat_read_state'))
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'project_chat_read_state' }, () => {
-      onChange()
-    })
-    .subscribe()
-  return () => db.removeChannel(channel)
+  void projectId
+  return subscribeTable('project_chat_read_state', () => onChange())
 }

@@ -40,12 +40,30 @@ MatuDB (postgres_changes)
 - ❌ `subscribeProjectsRealtime` con callback de reload completo
 - ❌ Duplicar canales realtime para la misma tabla
 
-## Escrituras locales
+## Realtime (WebSocket nativo de MatuDB)
 
-1. Mutación optimista en Pinia
-2. `saveNow()` → `syncProjectToMatu` / `saveRecord` (upsert, sin deleteOrphans rutinario)
-3. Suprimir eco realtime propio 4s (`suppressRealtime`)
-4. Borrados explícitos con `deleteProjectEntity`
+- **Un solo punto de entrada:** `src/lib/realtimeHub.ts` (`subscribeTable` / `subscribeTables`).
+  `matuclient` guarda UN canal por tabla; nunca llames `db.channel()` / `removeChannel()` directo,
+  porque destruirías el canal de otras vistas.
+- Reconexión: `onRealtimeReconnect()` resincroniza una vez tras una caída (sin polling).
+- Habilitar tablas: `docs/migration-realtime.sql` (`matudb_enable_realtime`).
+
+## Escrituras locales (store `projects`)
+
+1. Mutación optimista en Pinia (la UI cambia al instante; los modales cierran sin esperar red).
+2. `save()` (debounce 350 ms) / `saveNow()` → `flushSave()` escribe **solo los registros cuya
+   huella cambió** respecto a lo confirmado por el servidor (`synced`).
+3. Cada registro es independiente: si uno falla se revierte **solo ese registro** y se avisa.
+   Un fallo en `project_activities` (log) nunca revierte la acción del usuario.
+4. Realtime: un evento se ignora si el registro tiene cambios locales pendientes o en vuelo;
+   al aplicarse, el registro queda marcado como sincronizado (no se re-escribe → sin ping-pong).
+5. Recargas (`mergeServerData`) nunca pisan cambios pendientes.
+6. Borrados: `tombstones` impide que un eco tardío "resucite" lo borrado.
+7. Toda petición a MatuDB tiene timeout de 15 s (`MATU_REQUEST_TIMEOUT_MS`).
+
+## Widget de soporte
+
+Ver `docs/support-widget.md`.
 
 ## Modales
 

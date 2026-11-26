@@ -1,5 +1,5 @@
+import { subscribeTable } from '@/lib/realtimeHub'
 import { getMatuClient, isMatuConfigured } from '@/lib/matu'
-import { matuRealtimeTableChannel } from '@/lib/matuRealtime'
 import { clearTableMissing, isMissingTableError, isTableMissing, markTableMissing } from '@/lib/matuTables'
 
 export interface ChatTypingUser {
@@ -87,12 +87,6 @@ export function subscribeProjectChatTyping(
   onChange: () => void,
 ): () => void {
   if (useLocalTyping()) return () => {}
-  const db = getMatuClient()
-  const channel = db
-    .channel(matuRealtimeTableChannel('project_chat_typing'))
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'project_chat_typing' }, () => {
-      onChange()
-    })
-    .subscribe()
-  return () => db.removeChannel(channel)
+  void projectId
+  return subscribeTable('project_chat_typing', () => onChange())
 }

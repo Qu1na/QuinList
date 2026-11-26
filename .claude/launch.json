@@ -6,6 +6,18 @@
       "runtimeExecutable": "npx",
       "runtimeArgs": ["serve", "dist", "-l", "3012"],
       "port": 3012
+    },
+    {
+      "name": "quinlist-dev",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["vite", "--port", "5173", "--strictPort"],
+      "port": 5173
+    },
+    {
+      "name": "quinlist-api",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["--env-file=.env", "server/index.mjs"],
+      "port": 4012
     }
   ]
 }

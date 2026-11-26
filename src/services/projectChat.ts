@@ -1,3 +1,4 @@
+import { subscribeTable } from '@/lib/realtimeHub'
 import type { ChatAttachment } from '@/types'
 import type { ChatMessageStatus, ChatReadReceipt } from '@/types/chat'
 import type { ProjectChatMessage } from '@/types/projects'
@@ -6,7 +7,6 @@ import { fromJsonb, toJsonb, toJsonbOrNull } from '@/lib/dbJson'
 import { generateId } from '@/utils/permissions'
 import { useAuthStore } from '@/stores/auth'
 import { registerChatFileInProject } from '@/services/projectChatFiles'
-import { matuRealtimeTableChannel } from '@/lib/matuRealtime'
 import { isMissingTableError, markTableMissing } from '@/lib/matuTables'
 
 interface DbProjectChatMessage {
@@ -182,14 +182,6 @@ export function subscribeProjectChatRealtime(
     onEvent(event, rowToProjectChatMessage(row))
   }
 
-  const channel = db
-    .channel(matuRealtimeTableChannel('project_chat_messages'))
-    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'project_chat_messages' }, handle)
-    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'project_chat_messages' }, handle)
-    .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'project_chat_messages' }, handle)
-    .subscribe()
-
-  return () => {
-    db.removeChannel(channel)
-  }
+  void db
+  return subscribeTable('project_chat_messages', (raw) => handle(raw as Parameters<typeof handle>[0]))
 }

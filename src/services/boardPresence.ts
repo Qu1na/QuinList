@@ -1,3 +1,4 @@
+import { subscribeTable } from '@/lib/realtimeHub'
 import type { BoardPresence, BoardPresenceStatus } from '@/types'
 import { getMatuClient, isMatuConfigured } from '@/lib/matu'
 
@@ -170,14 +171,6 @@ export function subscribeBoardPresenceRealtime(
     onEvent(event, rowToPresence(row))
   }
 
-  const channel = db
-    .channel('board_presence')
-    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'board_presence' }, handle)
-    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'board_presence' }, handle)
-    .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'board_presence' }, handle)
-    .subscribe()
-
-  return () => {
-    db.removeChannel(channel)
-  }
+  void db
+  return subscribeTable('board_presence', (raw) => handle(raw as Parameters<typeof handle>[0]))
 }

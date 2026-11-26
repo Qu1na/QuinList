@@ -12,7 +12,7 @@ QuinList es un software de gestión de proyectos en la nube para empresas, hecho
 Para equipos y empresas de Latinoamérica que hoy llevan sus proyectos en Excel, cuadernos, grupos de WhatsApp o carpetas de Google Drive: agencias, consultoras, constructoras, equipos de software, pymes y áreas de operaciones. Funciona igual para un equipo de 3 personas que para varias áreas de una empresa.
 
 **¿Cuánto cuesta QuinList?**
-Hay un plan Gratis para siempre, con 1 tablero y 1 proyecto, sin tarjeta de crédito. El plan VIP cuesta 7 USD al mes e incluye tableros y proyectos ilimitados y el asistente de IA. El cobro se hace en pesos colombianos, a la tasa del día, a través de Landa Pay.
+Hay un plan Gratis para siempre, con 1 tablero y 1 proyecto, sin tarjeta de crédito y sin crear equipo. El plan VIP cuesta 7 USD al mes e incluye tableros y proyectos ilimitados, equipo con miembros ilimitados y el asistente de IA. El cobro se hace en pesos colombianos, a la tasa del día, a través de Landa Pay.
 
 **¿En qué se diferencia de Trello, Asana o Monday?**
 QuinList está pensado para empresas de Latinoamérica: precio simple, soporte directo del equipo que lo construye y presupuesto del proyecto en tu moneda (COP, MXN, PEN, CLP, ARS, USD y más). Además del Kanban, cada proyecto trae finanzas (ingresos, egresos, flujo de caja y rentabilidad), cronograma Gantt, hitos, entregables y riesgos, sin integraciones extra.
@@ -70,10 +70,10 @@ Depende de tu equipo. Si buscas una sola herramienta con presupuesto del proyect
 No. QuinList funciona en el navegador, desde computador, tablet o celular.
 
 **¿Cuántas personas pueden usarlo?**
-Puedes invitar a tu equipo a tu espacio de trabajo y asignar a cada persona un rol: Propietario, Administrador, Miembro u Observador.
+En el plan VIP puedes invitar a tu equipo a tu espacio de trabajo y asignar a cada persona un rol: Propietario, Administrador, Miembro u Observador. El plan Gratis es individual y no incluye invitaciones.
 
 **¿Cuánto cuesta?**
-Puedes empezar gratis, sin tarjeta, con 1 tablero y 1 proyecto. El plan VIP cuesta 7 USD al mes e incluye tableros y proyectos ilimitados y el asistente de IA.
+Puedes empezar gratis, sin tarjeta, con 1 tablero y 1 proyecto (sin equipo). El plan VIP cuesta 7 USD al mes e incluye tableros y proyectos ilimitados, equipo con miembros ilimitados y el asistente de IA.
 
 
 ---
@@ -310,7 +310,7 @@ Hoy envía un evento cuando una tarjeta se mueve de columna y cuando se agrega u
 Sí. Cualquier herramienta que reciba webhooks por URL puede recibir los eventos de QuinList.
 
 **¿Cuánto cuesta?**
-Puedes empezar gratis, sin tarjeta, con 1 tablero y 1 proyecto. El plan VIP cuesta 7 USD al mes e incluye tableros y proyectos ilimitados y el asistente de IA.
+Puedes empezar gratis, sin tarjeta, con 1 tablero y 1 proyecto (sin equipo). El plan VIP cuesta 7 USD al mes e incluye tableros y proyectos ilimitados, equipo con miembros ilimitados y el asistente de IA.
 
 _Slack, Zapier, Make y n8n son marcas de sus respectivos dueños. QuinList no está afiliado a estas empresas._
 
@@ -346,7 +346,7 @@ Registra las horas, herramientas y servicios que cuesta cada cuenta. QuinList ca
 Sí. Puedes compartir un proyecto con un enlace público de solo lectura.
 
 **¿Cuánto cuesta?**
-Puedes empezar gratis, sin tarjeta, con 1 tablero y 1 proyecto. El plan VIP cuesta 7 USD al mes e incluye tableros y proyectos ilimitados y el asistente de IA.
+Puedes empezar gratis, sin tarjeta, con 1 tablero y 1 proyecto (sin equipo). El plan VIP cuesta 7 USD al mes e incluye tableros y proyectos ilimitados, equipo con miembros ilimitados y el asistente de IA.
 
 
 ---
@@ -414,7 +414,7 @@ Ideal para: Servicios, Comercio, Manufactura, Distribuidoras, Emprendimientos.
 
 ### Preguntas frecuentes
 **¿Cuánto cuesta?**
-Puedes empezar gratis, sin tarjeta, con 1 tablero y 1 proyecto. El plan VIP cuesta 7 USD al mes e incluye tableros y proyectos ilimitados y el asistente de IA.
+Puedes empezar gratis, sin tarjeta, con 1 tablero y 1 proyecto (sin equipo). El plan VIP cuesta 7 USD al mes e incluye tableros y proyectos ilimitados, equipo con miembros ilimitados y el asistente de IA.
 
 **¿Sirve para equipos remotos?**
 Sí. Todo se sincroniza en tiempo real: tableros, comentarios, chat de equipo con menciones y notificaciones. Funciona en cualquier navegador, desde computador o celular.
@@ -555,7 +555,7 @@ Un proyecto con 20–40 tareas se arma en una tarde: creas el proyecto, pasas la
 No necesitas fórmulas. En QuinList registras presupuesto base, ingresos y egresos; el libro mayor, el flujo de caja y la rentabilidad se calculan solos.
 
 **¿Cuánto cuesta?**
-Puedes empezar gratis, sin tarjeta, con 1 tablero y 1 proyecto. El plan VIP cuesta 7 USD al mes e incluye tableros y proyectos ilimitados y el asistente de IA.
+Puedes empezar gratis, sin tarjeta, con 1 tablero y 1 proyecto (sin equipo). El plan VIP cuesta 7 USD al mes e incluye tableros y proyectos ilimitados, equipo con miembros ilimitados y el asistente de IA.
 
 _Excel es una marca registrada de Microsoft Corporation. Google Drive es una marca de Google LLC. QuinList no está afiliado a estas empresas._
 
@@ -618,7 +618,7 @@ No hace falta. Cronograma, presupuesto, riesgos, chat y archivos vienen en el pr
 Sí. Arrastras tarjetas entre columnas, asignas responsables, fechas, etiquetas, checklist y adjuntos. La diferencia es que esas tarjetas también viven dentro de un proyecto con Gantt y dinero.
 
 **¿Cuánto cuesta?**
-Puedes empezar gratis, sin tarjeta, con 1 tablero y 1 proyecto. El plan VIP cuesta 7 USD al mes e incluye tableros y proyectos ilimitados y el asistente de IA.
+Puedes empezar gratis, sin tarjeta, con 1 tablero y 1 proyecto (sin equipo). El plan VIP cuesta 7 USD al mes e incluye tableros y proyectos ilimitados, equipo con miembros ilimitados y el asistente de IA.
 
 _Trello es una marca registrada de Atlassian. La comparación refleja el enfoque general de cada producto y puede cambiar; revisa el sitio oficial de cada herramienta. QuinList no está afiliado a Atlassian._
 
@@ -672,13 +672,13 @@ Si tu empresa ya tiene cientos de integraciones conectadas, flujos de aprobació
 
 ### Preguntas frecuentes
 **¿Cuánto cuesta?**
-Puedes empezar gratis, sin tarjeta, con 1 tablero y 1 proyecto. El plan VIP cuesta 7 USD al mes e incluye tableros y proyectos ilimitados y el asistente de IA.
+Puedes empezar gratis, sin tarjeta, con 1 tablero y 1 proyecto (sin equipo). El plan VIP cuesta 7 USD al mes e incluye tableros y proyectos ilimitados, equipo con miembros ilimitados y el asistente de IA.
 
 **¿QuinList reemplaza por completo a Asana o Monday?**
 Para equipos que necesitan tareas, cronograma, presupuesto y chat en un solo lugar, sí puede ser el sistema principal. Si dependes de integraciones muy específicas del ecosistema de Asana o Monday, evalúa un proyecto piloto antes de migrar todo.
 
 **¿Hay cobro por usuario?**
-No. El plan Gratis incluye 1 tablero y 1 proyecto. El plan VIP cuesta 7 USD al mes con tableros y proyectos ilimitados y asistente de IA, sin cobro por asiento.
+No. El plan Gratis incluye 1 tablero y 1 proyecto, sin equipo. El plan VIP cuesta 7 USD al mes con tableros y proyectos ilimitados, equipo con miembros ilimitados y asistente de IA, sin cobro por asiento.
 
 **¿En qué se diferencia de Trello, Asana o Monday?**
 QuinList está pensado para empresas de Latinoamérica: precio simple, soporte directo del equipo que lo construye y presupuesto del proyecto en tu moneda (COP, MXN, PEN, CLP, ARS, USD y más). Además del Kanban, cada proyecto trae finanzas (ingresos, egresos, flujo de caja y rentabilidad), cronograma Gantt, hitos, entregables y riesgos, sin integraciones extra.
@@ -710,7 +710,7 @@ Si trabajas con clientes de otros países, cada proyecto puede usar una moneda d
 - Asistente de IA para priorizar y resumir el avance (plan VIP)
 
 ### Precio claro, en dólares
-El plan Gratis incluye 1 tablero y 1 proyecto, para siempre. El plan VIP cuesta 7 USD al mes con tableros y proyectos ilimitados y asistente de IA. En Colombia pagas en pesos, a la tasa del día, a través de Landa Pay.
+El plan Gratis incluye 1 tablero y 1 proyecto, para siempre, sin crear equipo. El plan VIP cuesta 7 USD al mes con tableros y proyectos ilimitados, equipo con miembros ilimitados y asistente de IA. En Colombia pagas en pesos, a la tasa del día, a través de Landa Pay.
 
 ### Preguntas frecuentes
 **¿QuinList funciona en Colombia?**
@@ -723,7 +723,7 @@ Sí. Al crear un proyecto eliges la moneda (COP incluida) y todos los montos, el
 Sí. QuinList es un producto de MatuByte S.A.S., empresa colombiana. El soporte es en español y en hora de Colombia.
 
 **¿Cuánto cuesta?**
-Puedes empezar gratis, sin tarjeta, con 1 tablero y 1 proyecto. El plan VIP cuesta 7 USD al mes e incluye tableros y proyectos ilimitados y el asistente de IA.
+Puedes empezar gratis, sin tarjeta, con 1 tablero y 1 proyecto (sin equipo). El plan VIP cuesta 7 USD al mes e incluye tableros y proyectos ilimitados, equipo con miembros ilimitados y el asistente de IA.
 
 
 ---
@@ -751,7 +751,7 @@ Si trabajas con clientes de otros países, cada proyecto puede usar una moneda d
 - Asistente de IA para priorizar y resumir el avance (plan VIP)
 
 ### Precio claro, en dólares
-El plan Gratis incluye 1 tablero y 1 proyecto, para siempre. El plan VIP cuesta 7 USD al mes con tableros y proyectos ilimitados y asistente de IA. El precio se publica en dólares para que sea el mismo en toda la región.
+El plan Gratis incluye 1 tablero y 1 proyecto, para siempre, sin crear equipo. El plan VIP cuesta 7 USD al mes con tableros y proyectos ilimitados, equipo con miembros ilimitados y asistente de IA. El precio se publica en dólares para que sea el mismo en toda la región.
 
 ### Preguntas frecuentes
 **¿QuinList funciona en México?**
@@ -764,7 +764,7 @@ Sí. Al crear un proyecto eliges la moneda (MXN incluida) y todos los montos, el
 Sí. Cada proyecto puede tener su propia moneda, así que puedes llevar unos proyectos en MXN y otros en USD.
 
 **¿Cuánto cuesta?**
-Puedes empezar gratis, sin tarjeta, con 1 tablero y 1 proyecto. El plan VIP cuesta 7 USD al mes e incluye tableros y proyectos ilimitados y el asistente de IA.
+Puedes empezar gratis, sin tarjeta, con 1 tablero y 1 proyecto (sin equipo). El plan VIP cuesta 7 USD al mes e incluye tableros y proyectos ilimitados, equipo con miembros ilimitados y el asistente de IA.
 
 
 ---
@@ -792,7 +792,7 @@ Si trabajas con clientes de otros países, cada proyecto puede usar una moneda d
 - Asistente de IA para priorizar y resumir el avance (plan VIP)
 
 ### Precio claro, en dólares
-El plan Gratis incluye 1 tablero y 1 proyecto, para siempre. El plan VIP cuesta 7 USD al mes con tableros y proyectos ilimitados y asistente de IA. El precio se publica en dólares para que sea el mismo en toda la región.
+El plan Gratis incluye 1 tablero y 1 proyecto, para siempre, sin crear equipo. El plan VIP cuesta 7 USD al mes con tableros y proyectos ilimitados, equipo con miembros ilimitados y asistente de IA. El precio se publica en dólares para que sea el mismo en toda la región.
 
 ### Preguntas frecuentes
 **¿QuinList funciona en Perú?**
@@ -805,7 +805,7 @@ Sí. Al crear un proyecto eliges la moneda (PEN incluida) y todos los montos, el
 Sí. Cada proyecto tiene su moneda: puedes tener unos en PEN y otros en USD dentro del mismo espacio de trabajo.
 
 **¿Cuánto cuesta?**
-Puedes empezar gratis, sin tarjeta, con 1 tablero y 1 proyecto. El plan VIP cuesta 7 USD al mes e incluye tableros y proyectos ilimitados y el asistente de IA.
+Puedes empezar gratis, sin tarjeta, con 1 tablero y 1 proyecto (sin equipo). El plan VIP cuesta 7 USD al mes e incluye tableros y proyectos ilimitados, equipo con miembros ilimitados y el asistente de IA.
 
 
 ---
@@ -833,7 +833,7 @@ Si trabajas con clientes de otros países, cada proyecto puede usar una moneda d
 - Asistente de IA para priorizar y resumir el avance (plan VIP)
 
 ### Precio claro, en dólares
-El plan Gratis incluye 1 tablero y 1 proyecto, para siempre. El plan VIP cuesta 7 USD al mes con tableros y proyectos ilimitados y asistente de IA. Como el precio está en dólares, en Ecuador no hay conversión de moneda.
+El plan Gratis incluye 1 tablero y 1 proyecto, para siempre, sin crear equipo. El plan VIP cuesta 7 USD al mes con tableros y proyectos ilimitados, equipo con miembros ilimitados y asistente de IA. Como el precio está en dólares, en Ecuador no hay conversión de moneda.
 
 ### Preguntas frecuentes
 **¿QuinList funciona en Ecuador?**
@@ -846,7 +846,7 @@ Sí. Al crear un proyecto eliges la moneda (USD incluida) y todos los montos, el
 Sí. Ecuador y Colombia comparten zona horaria, así que el soporte en español funciona en tu mismo horario.
 
 **¿Cuánto cuesta?**
-Puedes empezar gratis, sin tarjeta, con 1 tablero y 1 proyecto. El plan VIP cuesta 7 USD al mes e incluye tableros y proyectos ilimitados y el asistente de IA.
+Puedes empezar gratis, sin tarjeta, con 1 tablero y 1 proyecto (sin equipo). El plan VIP cuesta 7 USD al mes e incluye tableros y proyectos ilimitados, equipo con miembros ilimitados y el asistente de IA.
 
 
 ---
@@ -874,7 +874,7 @@ Si trabajas con clientes de otros países, cada proyecto puede usar una moneda d
 - Asistente de IA para priorizar y resumir el avance (plan VIP)
 
 ### Precio claro, en dólares
-El plan Gratis incluye 1 tablero y 1 proyecto, para siempre. El plan VIP cuesta 7 USD al mes con tableros y proyectos ilimitados y asistente de IA. El precio se publica en dólares para que sea el mismo en toda la región.
+El plan Gratis incluye 1 tablero y 1 proyecto, para siempre, sin crear equipo. El plan VIP cuesta 7 USD al mes con tableros y proyectos ilimitados, equipo con miembros ilimitados y asistente de IA. El precio se publica en dólares para que sea el mismo en toda la región.
 
 ### Preguntas frecuentes
 **¿QuinList funciona en Chile?**
@@ -887,7 +887,7 @@ Sí. Al crear un proyecto eliges la moneda (CLP incluida) y todos los montos, el
 Sí. Al ser una herramienta en la nube, el equipo en terreno y el de la oficina ven la misma información en tiempo real.
 
 **¿Cuánto cuesta?**
-Puedes empezar gratis, sin tarjeta, con 1 tablero y 1 proyecto. El plan VIP cuesta 7 USD al mes e incluye tableros y proyectos ilimitados y el asistente de IA.
+Puedes empezar gratis, sin tarjeta, con 1 tablero y 1 proyecto (sin equipo). El plan VIP cuesta 7 USD al mes e incluye tableros y proyectos ilimitados, equipo con miembros ilimitados y el asistente de IA.
 
 
 ---
@@ -915,7 +915,7 @@ Si trabajas con clientes de otros países, cada proyecto puede usar una moneda d
 - Asistente de IA para priorizar y resumir el avance (plan VIP)
 
 ### Precio claro, en dólares
-El plan Gratis incluye 1 tablero y 1 proyecto, para siempre. El plan VIP cuesta 7 USD al mes con tableros y proyectos ilimitados y asistente de IA. El precio se publica en dólares para que sea el mismo en toda la región.
+El plan Gratis incluye 1 tablero y 1 proyecto, para siempre, sin crear equipo. El plan VIP cuesta 7 USD al mes con tableros y proyectos ilimitados, equipo con miembros ilimitados y asistente de IA. El precio se publica en dólares para que sea el mismo en toda la región.
 
 ### Preguntas frecuentes
 **¿QuinList funciona en Argentina?**
@@ -928,7 +928,7 @@ Sí. Al crear un proyecto eliges la moneda (ARS incluida) y todos los montos, el
 Sí. Cada proyecto tiene su propia moneda: ARS para clientes locales y USD para clientes del exterior, en el mismo espacio de trabajo.
 
 **¿Cuánto cuesta?**
-Puedes empezar gratis, sin tarjeta, con 1 tablero y 1 proyecto. El plan VIP cuesta 7 USD al mes e incluye tableros y proyectos ilimitados y el asistente de IA.
+Puedes empezar gratis, sin tarjeta, con 1 tablero y 1 proyecto (sin equipo). El plan VIP cuesta 7 USD al mes e incluye tableros y proyectos ilimitados, equipo con miembros ilimitados y el asistente de IA.
 
 
 ---
@@ -1155,59 +1155,50 @@ Si tus proyectos viven en Excel o en WhatsApp, empieza por la guía de cómo org
 
 ---
 
-## Precios simples: empieza gratis, crece con VIP
+## Empieza gratis. Crece por 7 USD al mes.
 URL: https://quinlist.matubyte.com/precios
 
-Sin cotizaciones, sin letra pequeña y sin cobro por usuario. Usa QuinList gratis el tiempo que quieras y pasa a VIP por 7 USD al mes cuando tu equipo necesite más tableros, más proyectos y el asistente de IA.
+Sin cotizaciones, sin cobro por usuario y sin letra pequeña. Prueba QuinList el tiempo que quieras; pasa a VIP cuando necesites más proyectos y el asistente de IA.
 
-### Qué desbloqueas con cada plan
-- **Tableros**: 1 en Gratis; ilimitados en VIP.
-- **Proyectos**: 1 completo en Gratis; ilimitados en VIP.
-- **Finanzas**: Presupuesto y flujo de caja desde el plan Gratis.
-- **Asistente de IA**: Incluido en VIP para priorizar y resumir.
-- **Equipo**: Invita personas sin pagar por asiento.
-- **Roles**: Propietario, Administrador, Miembro y Observador.
-Ideal para: Quienes empiezan gratis, Equipos en crecimiento, Pymes, Agencias.
+### Lo que pagas y lo que obtienes
+Ideal para: .
 
-### Dos planes. Sin sorpresas.
-El plan Gratis existe para que pruebes QuinList con un proyecto real, no con una demo vacía. Incluye 1 tablero Kanban y 1 proyecto completo (tareas, Gantt, finanzas, riesgos, archivos y chat).
-El plan VIP quita los límites: tableros y proyectos ilimitados, más el asistente de IA. Un solo precio mensual, sin módulos extra ni cobro por asiento.
+### Cómo se cobra
+El plan VIP cuesta 7 USD al mes. En Colombia el cobro se hace en pesos a la tasa del día, con Landa Pay (Nequi, PSE, Bancolombia y más). No pedimos tarjeta para crear la cuenta.
+
+### Cómo elegir
+1. **Empieza gratis**: Un tablero y un proyecto completos, para siempre, sin tarjeta.
+2. **Prueba con un proyecto real**: Si el flujo le sirve a tu equipo, ya sabes que vale la pena.
+3. **Pasa a VIP**: Tableros y proyectos ilimitados + IA, por 7 USD al mes.
 
 ### Qué incluye cada plan
-- Gratis: 1 tablero Kanban y 1 proyecto con todos sus módulos
-- Gratis: chat de equipo, calendario, notificaciones y roles
-- Gratis: presupuesto, flujo de caja y rentabilidad del proyecto
-- VIP: tableros ilimitados
-- VIP: proyectos ilimitados
-- VIP: asistente de IA para priorizar, resumir y redactar
-
-### Cómo se paga
-El plan VIP cuesta 7 USD al mes. El cobro se hace en pesos colombianos a la tasa del día, a través de Landa Pay (Nequi, PSE, Bancolombia y más).
-No pedimos tarjeta para crear la cuenta. Pasas a VIP cuando tú quieras; es una suscripción mensual sin permanencia.
-
-### Cómo elegir el plan correcto
-1. **Empieza en Gratis**: Crea tu cuenta, arma un proyecto real e invita a tu equipo. Sin tarjeta.
-2. **Usa el límite a tu favor**: Con 1 tablero y 1 proyecto validas si el flujo les sirve antes de pagar.
-3. **Pasa a VIP cuando crezcas**: Cuando necesites más proyectos, más tableros o la IA, activas VIP por 7 USD/mes.
+| Función | Gratis | VIP |
+| --- | --- | --- |
+| Tableros Kanban | 1 | Ilimitados |
+| Proyectos con todos los módulos | 1 | Ilimitados |
+| Cronograma Gantt e hitos | Sí | Sí |
+| Entregables y riesgos | Sí | Sí |
+| Presupuesto, flujo de caja y rentabilidad | Sí | Sí |
+| Calendario, OKRs y reportes | Sí | Sí |
+| Equipo e invitaciones | No | Miembros ilimitados |
+| Asistente de IA | No | Sí |
+| Precio | 0 USD | 7 USD al mes |
 
 ### Preguntas frecuentes
 **¿El plan gratis tiene fecha de vencimiento?**
-No. El plan Gratis es para siempre, con 1 tablero y 1 proyecto.
+No. Es para siempre, con 1 tablero y 1 proyecto.
 
-**¿Necesito tarjeta de crédito para empezar?**
-No. Creas tu cuenta y empiezas en el plan Gratis sin tarjeta.
+**¿Necesito tarjeta para empezar?**
+No. Creas tu cuenta y entras al plan Gratis sin tarjeta.
 
-**¿Puedo cancelar el plan VIP?**
-Sí. Es una suscripción mensual sin contrato de permanencia.
+**¿Cobran por usuario?**
+No. VIP es 7 USD al mes, sin importar cuántas personas invites.
 
-**¿Cobran por usuario o por asiento?**
-No. El precio del VIP es fijo: 7 USD al mes, sin importar cuántas personas invites a tu espacio de trabajo.
+**¿Puedo cancelar VIP?**
+Sí. Suscripción mensual, sin permanencia.
 
-**¿En qué moneda se cobra?**
-El precio se publica en dólares. En Colombia el cobro se hace en pesos a la tasa del día vía Landa Pay.
-
-**¿Tienen planes para empresas grandes?**
-Escríbenos a contacto@matubyte.com y armamos una propuesta para tu empresa.
+**¿Tienen plan para empresas grandes?**
+Escríbenos a contacto@matubyte.com y armamos una propuesta.
 
 
 
