@@ -52,6 +52,79 @@
     return /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(String(value || '')) ? value : fallback
   }
 
+  var ICON_UL = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg>'
+  var ICON_OL = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 6h11M10 12h11M10 18h11M4 6h1v4M4 10h2M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/></svg>'
+  var ICON_CODE = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg>'
+  var ICON_LINK = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>'
+
+  function getSel(root) {
+    return root.getSelection ? root.getSelection() : window.getSelection()
+  }
+
+  /**
+   * Convierte el contenido del editor a Markdown legible: la tarea en QuinList
+   * muestra texto plano, y Markdown se lee bien tal cual (**negrita**, - listas…).
+   */
+  function htmlToMarkdown(el) {
+    if (!el) return ''
+    function inline(node) {
+      var out = ''
+      Array.prototype.forEach.call(node.childNodes, function (n) {
+        if (n.nodeType === 3) {
+          out += n.textContent.replace(/\u200B/g, '')
+          return
+        }
+        if (n.nodeType !== 1) return
+        var tag = n.tagName
+        var inner = inline(n)
+        if (tag === 'BR') out += '\n'
+        else if (tag === 'B' || tag === 'STRONG') out += inner.trim() ? '**' + inner + '**' : inner
+        else if (tag === 'I' || tag === 'EM') out += inner.trim() ? '_' + inner + '_' : inner
+        else if (tag === 'S' || tag === 'STRIKE' || tag === 'DEL') out += inner.trim() ? '~~' + inner + '~~' : inner
+        else if (tag === 'CODE') out += inner ? '`' + inner + '`' : ''
+        else if (tag === 'A') {
+          var href = n.getAttribute('href') || ''
+          out += href && href !== inner ? '[' + inner + '](' + href + ')' : inner
+        } else if (tag === 'UL' || tag === 'OL') out += '\n' + list(n) + '\n'
+        else if (tag === 'DIV' || tag === 'P') out += '\n' + block(n) + '\n'
+        else out += inner
+      })
+      return out
+    }
+    function list(n) {
+      var items = []
+      var i = 0
+      Array.prototype.forEach.call(n.children, function (li) {
+        if (li.tagName !== 'LI') return
+        i++
+        var prefix = n.tagName === 'OL' ? i + '. ' : '- '
+        items.push(prefix + inline(li).trim().replace(/\n+/g, '\n   '))
+      })
+      return items.join('\n')
+    }
+    function block(node) {
+      var lines = []
+      Array.prototype.forEach.call(node.childNodes, function (n) {
+        if (n.nodeType === 1 && (n.tagName === 'UL' || n.tagName === 'OL')) {
+          lines.push(list(n))
+        } else if (n.nodeType === 1 && (n.tagName === 'DIV' || n.tagName === 'P')) {
+          lines.push(block(n))
+        } else if (n.nodeType === 1 && n.tagName === 'BR') {
+          lines.push('')
+        } else {
+          var text = n.nodeType === 3 ? n.textContent.replace(/\u200B/g, '') : inline({ childNodes: [n] })
+          if (lines.length && n.previousSibling && !(n.previousSibling.nodeType === 1 && /^(UL|OL|DIV|P|BR)$/.test(n.previousSibling.tagName))) {
+            lines[lines.length - 1] += text
+          } else {
+            lines.push(text)
+          }
+        }
+      })
+      return lines.join('\n')
+    }
+    return block(el).replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim()
+  }
+
   function css(o) {
     var c = o.color
     return (
@@ -83,6 +156,18 @@
       '.err{color:var(--err);font-size:12px;margin-top:4px}.msg{font-size:13px;border-radius:8px;padding:9px 11px}.msg.e{background:color-mix(in srgb,var(--err) 12%,transparent);color:var(--err)}' +
       '.ok{text-align:center;padding:26px 8px}.ok .ic{width:56px;height:56px;margin:0 auto 12px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok);font-size:28px}' +
       '.ok h3{margin:0 0 6px;font-size:17px}.ok p{margin:0;color:var(--mut)}.link{background:none;border:0;color:var(--c);font-weight:600;cursor:pointer;margin-top:14px}' +
+      '.rte{border:1px solid var(--bd);border-radius:10px;background:var(--in);overflow:hidden;transition:border-color .15s,box-shadow .15s}' +
+      '.rte:focus-within{border-color:var(--c);box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 18%,transparent)}' +
+      '.rte-bar{display:flex;align-items:center;gap:2px;padding:5px 6px;border-bottom:1px solid var(--bd);background:var(--bg)}' +
+      '.rte-bar button{display:grid;place-items:center;width:30px;height:28px;border:0;border-radius:6px;background:transparent;color:var(--mut);cursor:pointer;font-size:14px;font-family:Georgia,serif}' +
+      '.rte-bar button:hover{background:var(--in);color:var(--fg)}.rte-bar button.on{background:color-mix(in srgb,var(--c) 14%,transparent);color:var(--c)}' +
+      '.rte-sep{width:1px;height:18px;margin:0 4px;background:var(--bd)}' +
+      '.rte-area{min-height:120px;max-height:260px;overflow:auto;padding:10px 12px;outline:none;font-size:14px;line-height:1.55;color:var(--fg);word-break:break-word}' +
+      '.rte-area.is-empty:before{content:attr(data-placeholder);color:var(--mut);pointer-events:none;position:absolute}' +
+      '.rte-area ul,.rte-area ol{margin:4px 0;padding-left:22px}.rte-area p,.rte-area div{margin:0}' +
+      '.rte-area code{font-family:ui-monospace,Menlo,monospace;font-size:12.5px;background:color-mix(in srgb,var(--fg) 8%,transparent);border-radius:4px;padding:1px 4px}' +
+      '.rte-area a{color:var(--c)}' +
+      '.rte-ft{padding:0 10px 6px;text-align:right;font-size:11px;color:var(--mut)}.rte-ft.over{color:var(--err);font-weight:600}' +
       '.tabs{display:flex;gap:4px;margin-top:14px;background:rgba(255,255,255,.16);border-radius:10px;padding:3px}' +
       '.tabs button{flex:1;border:0;background:transparent;color:#fff;font:inherit;font-size:13px;font-weight:600;padding:7px 8px;border-radius:8px;cursor:pointer;opacity:.85}' +
       '.tabs button[aria-selected="true"]{background:#fff;color:var(--c);opacity:1}' +
@@ -234,7 +319,23 @@
         : '<div class="row"><div><label for="ql-n">Nombre</label><input id="ql-n" name="name" autocomplete="name" maxlength="120" value="' + esc(u.name) + '"></div>' +
           '<div><label for="ql-e">Correo</label><input id="ql-e" name="email" type="email" autocomplete="email" maxlength="254" value="' + esc(u.email) + '"></div></div>') +
       '<div><label for="ql-s">Asunto</label><input id="ql-s" name="subject" maxlength="140" placeholder="Ej. La aplicación no carga"></div>' +
-      '<div><label for="ql-m">¿Qué está pasando?</label><textarea id="ql-m" name="message" maxlength="5000" placeholder="Describe el problema, qué esperabas y qué ocurrió."></textarea></div>' +
+      '<div><label id="ql-ml" for="ql-m">¿Qué está pasando?</label>' +
+      '<div class="rte">' +
+      '<div class="rte-bar" role="toolbar" aria-label="Formato">' +
+      '<button type="button" data-cmd="bold" title="Negrita (Ctrl+B)" aria-label="Negrita"><b>B</b></button>' +
+      '<button type="button" data-cmd="italic" title="Cursiva (Ctrl+I)" aria-label="Cursiva"><i>I</i></button>' +
+      '<button type="button" data-cmd="strikeThrough" title="Tachado" aria-label="Tachado"><s>S</s></button>' +
+      '<span class="rte-sep"></span>' +
+      '<button type="button" data-cmd="insertUnorderedList" title="Lista con viñetas" aria-label="Lista con viñetas">' + ICON_UL + '</button>' +
+      '<button type="button" data-cmd="insertOrderedList" title="Lista numerada" aria-label="Lista numerada">' + ICON_OL + '</button>' +
+      '<span class="rte-sep"></span>' +
+      '<button type="button" data-cmd="code" title="Código" aria-label="Código">' + ICON_CODE + '</button>' +
+      '<button type="button" data-cmd="link" title="Enlace" aria-label="Enlace">' + ICON_LINK + '</button>' +
+      '</div>' +
+      '<div id="ql-m" class="rte-area" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="ql-ml" ' +
+      'data-placeholder="Describe el problema, qué esperabas y qué ocurrió. Puedes usar listas para los pasos."></div>' +
+      '<div class="rte-ft"><span data-count>0</span> / 5000</div>' +
+      '</div></div>' +
       '<div><label for="ql-p">Prioridad</label><select id="ql-p" name="priority"><option value="baja">Baja</option><option value="media" selected>Media</option><option value="alta">Alta / Urgente</option></select></div>' +
       '<div class="hp" aria-hidden="true"><input name="website" tabindex="-1" autocomplete="off"></div>' +
       '<div data-msg></div>' +
@@ -245,6 +346,82 @@
       e.preventDefault()
       self.submit(e.target)
     })
+    this.setupEditor()
+  }
+
+  Widget.prototype.setupEditor = function () {
+    var root = this.root
+    var area = root.querySelector('.rte-area')
+    var bar = root.querySelector('.rte-bar')
+    var counter = root.querySelector('[data-count]')
+    if (!area || !bar) return
+
+    var update = function () {
+      var len = htmlToMarkdown(area).length
+      if (counter) {
+        counter.textContent = String(len)
+        counter.parentNode.classList.toggle('over', len > 5000)
+      }
+      area.classList.toggle('is-empty', !area.textContent.trim() && !area.querySelector('li'))
+      Array.prototype.forEach.call(bar.querySelectorAll('[data-cmd]'), function (b) {
+        var cmd = b.getAttribute('data-cmd')
+        var on = false
+        try {
+          if (cmd !== 'code' && cmd !== 'link') on = document.queryCommandState(cmd)
+        } catch { /* noop */ }
+        b.classList.toggle('on', Boolean(on))
+      })
+    }
+
+    // mousedown para no perder la selección del editor al pulsar el botón.
+    bar.addEventListener('mousedown', function (e) {
+      var btn = e.target.closest('[data-cmd]')
+      if (!btn) return
+      e.preventDefault()
+      area.focus()
+      var cmd = btn.getAttribute('data-cmd')
+      if (cmd === 'link') {
+        var url = window.prompt('Enlace (https://…)', 'https://')
+        if (url && /^https?:\/\/\S+$/i.test(url.trim())) document.execCommand('createLink', false, url.trim())
+      } else if (cmd === 'code') {
+        var sel = getSel(root)
+        var text = sel && sel.toString()
+        if (text) document.execCommand('insertHTML', false, '<code>' + esc(text) + '</code>&#8203;')
+      } else {
+        document.execCommand(cmd, false)
+      }
+      update()
+    })
+
+    // Pegar como texto limpio: evita estilos, scripts e imágenes de otras webs.
+    area.addEventListener('paste', function (e) {
+      e.preventDefault()
+      var text = (e.clipboardData || window.clipboardData).getData('text/plain') || ''
+      document.execCommand('insertText', false, text)
+    })
+    area.addEventListener('input', update)
+    area.addEventListener('keyup', update)
+    area.addEventListener('mouseup', update)
+    area.addEventListener('keydown', function (e) {
+      // Atajo de lista: "- " o "1. " al inicio de línea.
+      if (e.key !== ' ') return
+      var sel = getSel(root)
+      if (!sel || !sel.anchorNode || sel.anchorNode.nodeType !== 3) return
+      var before = sel.anchorNode.textContent.slice(0, sel.anchorOffset)
+      if (before === '-' || before === '*' || before === '1.') {
+        e.preventDefault()
+        // Borra el marcador con el propio editor (conserva el salto de línea).
+        var range = document.createRange()
+        range.setStart(sel.anchorNode, 0)
+        range.setEnd(sel.anchorNode, sel.anchorOffset)
+        sel.removeAllRanges()
+        sel.addRange(range)
+        document.execCommand('delete', false)
+        document.execCommand(before === '1.' ? 'insertOrderedList' : 'insertUnorderedList', false)
+        update()
+      }
+    })
+    update()
   }
 
   Widget.prototype.renderMine = function () {
@@ -312,7 +489,7 @@
     if (panel) panel.classList.toggle('open', value)
     if (btn) btn.setAttribute('aria-expanded', String(value))
     if (value) {
-      var first = this.root.querySelector('input:not([tabindex="-1"]),textarea')
+      var first = this.root.querySelector('input:not([tabindex="-1"]),.rte-area')
       if (first) setTimeout(function () { first.focus() }, 120)
     } else if (btn) {
       btn.focus()
@@ -338,7 +515,7 @@
       company: u.company || '',
       phone: u.phone || '',
       subject: fd.get('subject') || '',
-      message: fd.get('message') || '',
+      message: htmlToMarkdown(form.querySelector('.rte-area')),
       priority: fd.get('priority') || 'media',
       website: fd.get('website') || '',
       pageUrl: location.href,
@@ -348,6 +525,7 @@
       return this.showError('Escribe tu nombre y un correo válido.')
     }
     if (String(payload.message).trim().length < 5) return this.showError('Describe el problema (mínimo 5 caracteres).')
+    if (String(payload.message).length > 5000) return this.showError('La descripción supera los 5000 caracteres.')
 
     this.sending = true
     this.showError('')
