@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useProjectAccess } from '@/utils/projectAccess'
 import { computed, ref, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import {
@@ -140,7 +141,13 @@ const recentFiles = computed(() =>
 const overdueTasks = computed(() => tasks.value.filter((t) => isTaskOverdue(t)).length)
 const blockedTasks = computed(() => tasks.value.filter((t) => t.status === 'blocked').length)
 const dueSoon = computed(() => dueSoonTasks(tasks.value, 7))
-const financeEnabled = computed(() => (project.value ? isProjectFinanceEnabled(project.value) : false))
+const financeAccess = useProjectAccess(props.projectId)
+/** Finanzas visibles solo si el módulo está activo Y el usuario tiene permiso. */
+const financeEnabled = computed(
+  () =>
+    Boolean(project.value && isProjectFinanceEnabled(project.value)) &&
+    financeAccess.canViewFinance.value,
+)
 
 const healthCounts = computed(() => ({
   tasks: tasks.value.length,
@@ -443,6 +450,7 @@ const shortcuts = computed(() => [
           <div class="dash-kpi__bar"><div :style="{ width: `${dashboard.progress}%` }" /></div>
           <p
             class="dash-kpi__hint"
+            :title="variance.label"
             :class="{
               'dash-kpi__hint--ok': variance.tone === 'ahead' || variance.tone === 'on_track',
               'dash-kpi__hint--bad': variance.tone === 'behind',

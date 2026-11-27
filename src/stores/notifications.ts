@@ -79,8 +79,18 @@ export const useNotificationStore = defineStore('notifications', () => {
     unsubscribeRealtime?.()
     const auth = useAuthStore()
     if (auth.currentUserId && isMatuConfigured()) {
-      unsubscribeRealtime = subscribeNotificationsRealtime(auth.currentUserId, () => {
-        reloadFromDb().catch(console.error)
+      unsubscribeRealtime = subscribeNotificationsRealtime(auth.currentUserId, (event, n) => {
+        const idx = notifications.value.findIndex((x) => x.id === n.id)
+        if (event === 'DELETE') {
+          if (idx !== -1) notifications.value.splice(idx, 1)
+        } else if (idx === -1) {
+          notifications.value.unshift(n)
+          // Aviso instantáneo (toast + notificación del navegador) solo si es nueva.
+          if (event === 'INSERT' && !n.read) notifyUser(n)
+        } else {
+          notifications.value[idx] = { ...notifications.value[idx]!, ...n }
+        }
+        persistLocal()
       })
     }
   }
@@ -104,9 +114,13 @@ export const useNotificationStore = defineStore('notifications', () => {
       read: false,
       createdAt: new Date().toISOString(),
     }
-    notifications.value.unshift(notification)
-    persistLocal()
-    notifyUser(notification)
+    // Solo se guarda en la lista local si es para mí; si es para otra persona
+    // se envía a la BD y le llega por realtime únicamente a ella.
+    if (notification.userId === useAuthStore().currentUserId) {
+      notifications.value.unshift(notification)
+      persistLocal()
+      notifyUser(notification)
+    }
 
     if (isMatuConfigured()) {
       try {

@@ -104,6 +104,56 @@ export function getAttachmentPublicUrl(
   return attachment.url
 }
 
+export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024
+
+/**
+ * Sube un archivo al storage de MatuDB y devuelve su URL pública.
+ * 1º intento con la autenticación del cliente; si falla (p. ej. JWT vencido →
+ * "Invalid token"), reintenta solo con apikey. Nunca devuelve base64: en la BD
+ * se guarda únicamente la URL.
+ */
+async function uploadToMatuStorage(originalName: string, file: File): Promise<UploadedFile> {
+  if (file.size > MAX_UPLOAD_BYTES) {
+    throw new Error('El archivo supera el límite de 25 MB')
+  }
+  const db = getMatuClient()
+  const first = await db.storage.upload(originalName, file)
+  let data = first.data
+  let errorMessage = first.error?.message ?? null
+
+  if (errorMessage || !parseUploadResponse(data)) {
+    try {
+      const form = new FormData()
+      form.append('file', file, originalName)
+      const projectId = import.meta.env.VITE_MATUDB_PROJECT_ID as string
+      const res = await fetch(`${getMatuUrl()}/api/projects/${projectId}/storage/upload`, {
+        method: 'POST',
+        headers: { apikey: import.meta.env.VITE_MATUDB_API_KEY as string },
+        body: form,
+        signal: AbortSignal.timeout?.(120_000),
+      })
+      const json = (await res.json().catch(() => ({}))) as {
+        message?: string
+        data?: { file?: unknown } | unknown
+      }
+      if (res.ok) {
+        data = ((json.data as { file?: unknown } | undefined)?.file ?? json.data) as typeof data
+        errorMessage = null
+      } else {
+        errorMessage = json.message || `HTTP ${res.status}`
+      }
+    } catch (err) {
+      errorMessage = err instanceof Error ? err.message : String(err)
+    }
+  }
+
+  const uploaded = errorMessage ? null : parseUploadResponse(data)
+  if (!uploaded) {
+    throw new Error(`No se pudo subir «${file.name}»: ${errorMessage ?? 'respuesta inválida del servidor'}`)
+  }
+  return { url: uploaded.url, storageFilename: uploaded.filename, original: uploaded.original }
+}
+
 function buildProjectOriginalName(
   projectId: string,
   scope: string,
@@ -125,30 +175,8 @@ export async function uploadProjectFile(
     return { url, storageFilename: '', original: file.name }
   }
 
-  const db = getMatuClient()
-  const originalName = buildProjectOriginalName(projectId, scope, entityId, file.name)
-  const { data, error } = await db.storage.upload(originalName, file)
-
-  if (error) {
-    const message = `No se pudo subir el archivo a MatuDB: ${error.message}`
-    if (options?.strict) throw new Error(message)
-    console.warn('Project storage upload failed, using local URL:', error.message)
-    const url = await readAsDataUrl(file)
-    return { url, storageFilename: '', original: file.name }
-  }
-
-  const uploaded = parseUploadResponse(data)
-  if (!uploaded) {
-    const message = 'Respuesta de storage inválida'
-    if (options?.strict) throw new Error(message)
-    throw new Error(message)
-  }
-
-  return {
-    url: uploaded.url,
-    storageFilename: uploaded.filename,
-    original: uploaded.original,
-  }
+  void options
+  return uploadToMatuStorage(buildProjectOriginalName(projectId, scope, entityId, file.name), file)
 }
 
 /** Evita guardar data URLs enormes en filas de MatuDB. */
@@ -177,26 +205,7 @@ export async function uploadCardFile(
     return { url, storageFilename: '', original: file.name }
   }
 
-  const db = getMatuClient()
-  const originalName = buildCardOriginalName(boardId, cardId, file.name)
-  const { data, error } = await db.storage.upload(originalName, file)
-
-  if (error) {
-    console.warn('Storage upload failed, using local URL:', error.message)
-    const url = await readAsDataUrl(file)
-    return { url, storageFilename: '', original: file.name }
-  }
-
-  const uploaded = parseUploadResponse(data)
-  if (!uploaded) {
-    throw new Error('Respuesta de storage inválida')
-  }
-
-  return {
-    url: uploaded.url,
-    storageFilename: uploaded.filename,
-    original: uploaded.original,
-  }
+  return uploadToMatuStorage(buildCardOriginalName(boardId, cardId, file.name), file)
 }
 
 export async function deleteStorageFile(
@@ -302,32 +311,14 @@ export async function uploadChatFile(boardId: string, file: File): Promise<{
     }
   }
 
-  const db = getMatuClient()
-  const originalName = buildChatOriginalName(boardId, file.name)
-  const { data, error } = await db.storage.upload(originalName, file)
-
-  if (error) {
-    console.warn('Chat storage upload failed, using local URL:', error.message)
-    return {
-      name: file.name,
-      url: await readAsDataUrl(file),
-      type: file.type,
-      size: file.size,
-      storageFilename: '',
-    }
-  }
-
-  const uploaded = parseUploadResponse(data)
-  if (!uploaded) {
-    throw new Error('Respuesta de storage inválida')
-  }
+  const uploaded = await uploadToMatuStorage(buildChatOriginalName(boardId, file.name), file)
 
   return {
     name: file.name,
     url: uploaded.url,
     type: file.type,
     size: file.size,
-    storageFilename: uploaded.filename,
+    storageFilename: uploaded.storageFilename,
   }
 }
 

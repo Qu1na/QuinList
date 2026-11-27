@@ -13,7 +13,7 @@ import { matuRealtimeRow, rowUserId } from '@/lib/matuRealtime'
 import { getMatuClient, isMatuConfigured } from '@/lib/matu'
 import { toJsonb, fromJsonb } from '@/lib/dbJson'
 import { generateId } from '@/utils/permissions'
-import { todayCalendarDate } from '@/utils/datetime'
+import { normalizeCalendarDate, todayCalendarDate } from '@/utils/datetime'
 import { loadBoardIdsForUser, acceptPendingBoardInvites } from '@/services/boardShare'
 import { loadProfileById } from '@/services/userModeration'
 import {
@@ -136,7 +136,7 @@ function toCard(row: DbCard): Card {
     completed: row.completed ?? false,
     labelIds: fromJsonb<string[]>(row.label_ids, []),
     priority: row.priority ?? 'media',
-    dueDate: row.due_date,
+    dueDate: row.due_date ? (normalizeCalendarDate(String(row.due_date)) ?? row.due_date) : null,
     assigneeIds: fromJsonb<string[]>(row.assignee_ids, []),
     checklist: fromJsonb(row.checklist, []),
     comments: fromJsonb(row.comments, []),
@@ -987,16 +987,20 @@ export async function loadNotifications(userId: string): Promise<Notification[]>
     read: boolean
     metadata: Notification['metadata']
     created_at: string
-  }[]) ?? []).map((n) => ({
-    id: n.id,
-    type: n.type,
-    title: n.title,
-    message: n.message,
-    userId: n.user_id,
-    read: n.read,
+  }[]) ?? []).map((n) => notificationFromRow(n as unknown as Record<string, unknown>))
+}
+
+export function notificationFromRow(n: Record<string, unknown>): Notification {
+  return {
+    id: String(n.id),
+    type: n.type as Notification['type'],
+    title: String(n.title ?? ''),
+    message: String(n.message ?? ''),
+    userId: String(n.user_id ?? ''),
+    read: Boolean(n.read),
     metadata: fromJsonb(n.metadata, {}),
-    createdAt: n.created_at,
-  }))
+    createdAt: String(n.created_at ?? new Date().toISOString()),
+  }
 }
 
 export async function markNotificationRead(id: string): Promise<void> {
@@ -1013,16 +1017,22 @@ export async function markAllNotificationsRead(userId: string): Promise<void> {
   if (error) throw new Error(error.message)
 }
 
+/**
+ * Notificaciones dirigidas: solo se entregan las filas cuyo user_id es el del
+ * usuario conectado (como un token por usuario en Firebase). Incremental.
+ */
 export function subscribeNotificationsRealtime(
   userId: string,
-  onChange: () => void,
+  onChange: (event: 'INSERT' | 'UPDATE' | 'DELETE', notification: Notification) => void,
 ): () => void {
   if (!isMatuConfigured()) return () => {}
 
   return subscribeTable('notifications', (p) => {
-    const event = String(p.eventType ?? p.action ?? 'INSERT').toUpperCase()
+    const raw = String(p.eventType ?? p.action ?? 'INSERT').toUpperCase()
+    const event = raw === 'UPDATE' || raw === 'DELETE' ? raw : 'INSERT'
     const row = matuRealtimeRow(p, event)
-    if (rowUserId(row) === userId) onChange()
+    if (!row || rowUserId(row) !== userId) return
+    onChange(event, notificationFromRow(row))
   })
 }
 

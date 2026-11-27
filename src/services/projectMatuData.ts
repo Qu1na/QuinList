@@ -21,6 +21,7 @@ import { mapPool, withNetworkRetry } from '@/lib/concurrency'
 import { attachmentForPersistence } from '@/services/storage'
 import { fromJsonb, toJsonb } from '@/lib/dbJson'
 import { DEFAULT_CURRENCY } from '@/utils/currency'
+import { normalizeCalendarDate } from '@/utils/datetime'
 import type { ProjectsSyncCollection } from '@/utils/projectOptimistic'
 import {
   clearTableMissing,
@@ -188,6 +189,14 @@ async function deleteOrphansSafe(
   }
 }
 
+/**
+ * Las columnas DATE llegan de MatuDB como "2026-11-25T05:00:00.000Z"; los
+ * <input type="date"> solo aceptan "2026-11-25" y se veían VACÍOS al recargar.
+ */
+function calDate(value: unknown): string | null {
+  return typeof value === 'string' ? normalizeCalendarDate(value) : null
+}
+
 function toProject(row: Record<string, unknown>): Project {
   return {
     id: row.id as string,
@@ -200,8 +209,8 @@ function toProject(row: Record<string, unknown>): Project {
     status: (row.status as Project['status']) ?? 'planning',
     category: (row.category as string) ?? '',
     tags: fromJsonb<string[]>(row.tags, []),
-    startDate: (row.start_date as string) ?? null,
-    dueDate: (row.due_date as string) ?? null,
+    startDate: calDate(row.start_date),
+    dueDate: calDate(row.due_date),
     budget: Number(row.budget ?? 0),
     currency: (row.currency as string) ?? DEFAULT_CURRENCY,
     profitabilityTarget:
@@ -246,8 +255,8 @@ function toTask(row: Record<string, unknown>): ProjectTask {
     status: (row.status as ProjectTask['status']) ?? 'todo',
     priority: (row.priority as ProjectTask['priority']) ?? 'media',
     assigneeIds: fromJsonb<string[]>(row.assignee_ids, []),
-    startDate: (row.start_date as string) ?? null,
-    dueDate: (row.due_date as string) ?? null,
+    startDate: calDate(row.start_date),
+    dueDate: calDate(row.due_date),
     completedAt: (row.completed_at as string) ?? null,
     position: Number(row.position ?? 0),
     kanbanColumn: (row.kanban_column as ProjectTask['kanbanColumn']) ?? 'todo',
@@ -278,7 +287,10 @@ function taskToDb(t: ProjectTask): Record<string, unknown> {
     kanban_column: t.kanbanColumn,
     board_card_id: t.boardCardId,
     board_id: t.boardId,
-    attachments: toJsonb(t.attachments, []),
+    attachments: toJsonb(
+      t.attachments.map((a) => attachmentForPersistence(a as Attachment)).filter((a) => a.url),
+      [],
+    ),
     estimate_hours: t.estimateHours,
     logged_minutes: t.loggedMinutes,
     created_by: t.createdBy,
@@ -293,8 +305,8 @@ function toMilestone(row: Record<string, unknown>): ProjectMilestone {
     projectId: row.project_id as string,
     title: row.title as string,
     description: (row.description as string) ?? '',
-    startDate: (row.start_date as string) ?? null,
-    dueDate: (row.due_date as string) ?? null,
+    startDate: calDate(row.start_date),
+    dueDate: calDate(row.due_date),
     completed: Boolean(row.completed),
     position: Number(row.position ?? 0),
     createdBy: (row.created_by as string) ?? null,
@@ -332,7 +344,7 @@ function toCost(row: Record<string, unknown>): ProjectCost {
     paymentMethod: (row.payment_method as ProjectCost['paymentMethod']) ?? 'transfer',
     reference: (row.reference as string) ?? '',
     notes: (row.notes as string) ?? '',
-    date: row.date as string,
+    date: calDate(row.date) ?? String(row.date ?? ''),
     createdBy: (row.created_by as string) ?? null,
     createdAt: row.created_at as string,
   }
@@ -429,7 +441,7 @@ function toDeliverable(row: Record<string, unknown>): ProjectDeliverable {
     projectId: row.project_id as string,
     title: row.title as string,
     description: (row.description as string) ?? '',
-    dueDate: (row.due_date as string) ?? null,
+    dueDate: calDate(row.due_date),
     status: (row.status as ProjectDeliverable['status']) ?? 'pending',
     completed: Boolean(row.completed),
     assigneeId: (row.assignee_id as string) ?? null,
@@ -454,8 +466,18 @@ function deliverableToDb(d: ProjectDeliverable): Record<string, unknown> {
     completed: d.completed,
     assignee_id: d.assigneeId,
     milestone_id: d.milestoneId,
-    attachments: toJsonb(d.attachments, []),
-    log: toJsonb(d.log, []),
+    attachments: toJsonb(
+      d.attachments.map((a) => attachmentForPersistence(a as Attachment)).filter((a) => a.url),
+      [],
+    ),
+    log: toJsonb(
+      d.log.map((entry) =>
+        entry.attachment
+          ? { ...entry, attachment: attachmentForPersistence(entry.attachment as Attachment) }
+          : entry,
+      ),
+      [],
+    ),
     created_by: d.createdBy,
     updated_by: d.updatedBy,
     created_at: d.createdAt,
@@ -555,7 +577,7 @@ function toMember(row: Record<string, unknown>): ProjectMember {
     canViewFinance: Boolean(row.can_view_finance),
     canManageTasks: Boolean(row.can_manage_tasks),
     canManageTeam: Boolean(row.can_manage_team),
-    joinedAt: row.joined_at as string,
+    joinedAt: calDate(row.joined_at) ?? String(row.joined_at ?? ''),
   }
 }
 
@@ -610,7 +632,7 @@ function toTimeEntry(row: Record<string, unknown>): ProjectTimeEntry {
     userId: row.user_id as string,
     description: (row.description as string) ?? '',
     minutes: Number(row.minutes ?? 0),
-    entryDate: row.entry_date as string,
+    entryDate: calDate(row.entry_date) ?? String(row.entry_date ?? ''),
     createdAt: row.created_at as string,
   }
 }

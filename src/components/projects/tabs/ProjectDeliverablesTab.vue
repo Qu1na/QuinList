@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { Plus, Package, Trash2, CheckCircle2, ChevronRight, Clock } from '@lucide/vue'
+import { Plus, Package, Trash2, CheckCircle2, ChevronRight, Clock, ImagePlus, X, Loader2 } from '@lucide/vue'
+import SearchSelect, { type SearchSelectOption } from '@/components/projects/shared/SearchSelect.vue'
+import { useAssignableUsers } from '@/composables/useAssignableUsers'
+import { formatCalendarDateShort } from '@/utils/datetime'
 import { useProjectsStore } from '@/stores/projects'
 import { useProjectUsers } from '@/composables/useProjectUsers'
 import { formatDate } from '@/utils/permissions'
@@ -19,7 +22,51 @@ const projectsStore = useProjectsStore()
 const { resolveUser } = useProjectUsers()
 const deliverables = computed(() => projectsStore.getProjectDeliverables(props.projectId))
 const milestones = computed(() => projectsStore.getProjectMilestones(props.projectId))
-const members = computed(() => projectsStore.getProjectMembers(props.projectId))
+const assignable = useAssignableUsers(() => props.projectId)
+
+const assigneeOptions = computed<SearchSelectOption[]>(() =>
+  assignable.value.map((u) => ({ value: u.id, label: u.name, hint: u.email })),
+)
+
+const milestoneOptions = computed<SearchSelectOption[]>(() =>
+  milestones.value.map((m) => ({
+    value: m.id,
+    label: m.title,
+    hint: [m.dueDate ? `Vence ${formatCalendarDateShort(m.dueDate)}` : '', m.completed ? 'Completado' : '']
+      .filter(Boolean)
+      .join(' · '),
+    color: m.completed ? '#22a06b' : '#1d7afc',
+  })),
+)
+
+// Imágenes/archivos elegidos al crear: se suben al storage justo después de crear.
+const pendingFiles = ref<Array<{ file: File; preview: string | null }>>([])
+const creating = ref(false)
+const createError = ref('')
+
+function onPickFiles(e: Event) {
+  const input = e.target as HTMLInputElement
+  for (const file of Array.from(input.files ?? [])) {
+    pendingFiles.value.push({
+      file,
+      preview: file.type.startsWith('image/') ? URL.createObjectURL(file) : null,
+    })
+  }
+  input.value = ''
+}
+
+function removePending(i: number) {
+  const item = pendingFiles.value[i]
+  if (item?.preview) URL.revokeObjectURL(item.preview)
+  pendingFiles.value.splice(i, 1)
+}
+
+function resetAdd() {
+  for (const f of pendingFiles.value) if (f.preview) URL.revokeObjectURL(f.preview)
+  pendingFiles.value = []
+  createError.value = ''
+  form.value = { title: '', description: '', dueDate: todayISO(), assigneeId: '', milestoneId: '' }
+}
 
 const showAdd = ref(false)
 const detailId = ref<string | null>(null)
@@ -43,10 +90,11 @@ const progressPct = computed(() =>
 )
 
 async function add() {
-  if (!form.value.title.trim()) return
+  if (!form.value.title.trim() || creating.value) return
   const formCopy = { ...form.value }
-  showAdd.value = false
-  form.value = { title: '', description: '', dueDate: todayISO(), assigneeId: '', milestoneId: '' }
+  const files = pendingFiles.value.map((f) => f.file)
+  creating.value = true
+  createError.value = ''
 
   try {
     const d = await projectsStore.addDeliverable(props.projectId, formCopy.title, formCopy.dueDate)
@@ -57,9 +105,16 @@ async function add() {
         assigneeId: formCopy.assigneeId || null,
         milestoneId: formCopy.milestoneId || null,
       })
+      for (const file of files) {
+        await projectsStore.addDeliverableAttachment(d.id, file)
+      }
     }
+    showAdd.value = false
+    resetAdd()
   } catch (err) {
-    console.error(err)
+    createError.value = err instanceof Error ? err.message : 'No se pudo crear el entregable'
+  } finally {
+    creating.value = false
   }
 }
 
@@ -217,25 +272,81 @@ function previewDescription(text: string) {
       <DeliverableCommentsPanel v-if="detail" :deliverable-id="detail.id" />
     </ProjectModal>
 
-    <ProjectModal v-if="showAdd" title="Nuevo entregable" @close="showAdd = false">
-      <div class="space-y-3">
-        <input v-model="form.title" placeholder="Título *" class="ql-input" />
-        <textarea v-model="form.description" rows="3" placeholder="Descripción" class="ql-input" />
-        <DateInput v-model="form.dueDate" label="Fecha de entrega" required />
-        <select v-model="form.assigneeId" class="ql-input">
-          <option value="">Sin responsable</option>
-          <option v-for="m in members" :key="m.id" :value="m.userId">
-            {{ resolveUser(m.userId)?.name }}
-          </option>
-        </select>
-        <select v-model="form.milestoneId" class="ql-input">
-          <option value="">Sin hito vinculado</option>
-          <option v-for="m in milestones" :key="m.id" :value="m.id">{{ m.title }}</option>
-        </select>
+    <ProjectModal
+      v-if="showAdd"
+      title="Nuevo entregable"
+      subtitle="Define qué se entrega, cuándo y quién responde"
+      size="lg"
+      @close="showAdd = false; resetAdd()"
+    >
+      <div class="space-y-4">
+        <div>
+          <label class="project-create-modal__label">Título <span class="text-[#f4845f]">*</span></label>
+          <input v-model="form.title" placeholder="Ej. Manual de usuario v1" class="ql-input" />
+        </div>
+        <div>
+          <label class="project-create-modal__label">Descripción</label>
+          <textarea v-model="form.description" rows="3" placeholder="Qué incluye y criterios de aceptación" class="ql-input" />
+        </div>
+        <div class="grid gap-4 sm:grid-cols-2">
+          <DateInput v-model="form.dueDate" label="Fecha de entrega" variant="modal" required />
+          <SearchSelect
+            v-model="form.assigneeId"
+            label="Responsable"
+            :options="assigneeOptions"
+            placeholder="Sin responsable"
+            empty-label="Sin responsable"
+            search-placeholder="Buscar persona…"
+          />
+        </div>
+        <SearchSelect
+          v-model="form.milestoneId"
+          label="Hito vinculado"
+          :options="milestoneOptions"
+          placeholder="Sin hito vinculado"
+          empty-label="Sin hito vinculado"
+          search-placeholder="Buscar hito por nombre…"
+        />
+
+        <div>
+          <label class="project-create-modal__label">Imágenes y archivos</label>
+          <div class="flex flex-wrap gap-2">
+            <div
+              v-for="(f, i) in pendingFiles"
+              :key="i"
+              class="relative h-20 w-20 overflow-hidden rounded-lg border border-[#dcdfe4] bg-[#f7f8f9]"
+            >
+              <img v-if="f.preview" :src="f.preview" :alt="f.file.name" class="h-full w-full object-cover" />
+              <span v-else class="flex h-full items-center justify-center px-1 text-center text-[10px] text-[#626f86]">
+                {{ f.file.name }}
+              </span>
+              <button
+                type="button"
+                class="absolute right-0.5 top-0.5 rounded bg-white/90 p-0.5 text-red-600 shadow"
+                aria-label="Quitar archivo"
+                @click="removePending(i)"
+              >
+                <X :size="12" />
+              </button>
+            </div>
+            <label
+              class="flex h-20 w-20 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-[#a6c5f7] text-xs text-[#0c66e4] hover:bg-[#f5f9ff]"
+            >
+              <ImagePlus :size="20" />
+              Añadir
+              <input type="file" multiple accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.zip" class="hidden" @change="onPickFiles" />
+            </label>
+          </div>
+        </div>
+
+        <p v-if="createError" class="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{{ createError }}</p>
       </div>
       <template #footer>
-        <button type="button" class="btn-brand-ghost" @click="showAdd = false">Cancelar</button>
-        <button type="button" class="btn-brand" @click="add">Crear</button>
+        <button type="button" class="btn-brand-ghost" @click="showAdd = false; resetAdd()">Cancelar</button>
+        <button type="button" class="btn-brand" :disabled="creating || !form.title.trim()" @click="add">
+          <Loader2 v-if="creating" :size="16" class="animate-spin" />
+          {{ creating ? 'Creando…' : 'Crear' }}
+        </button>
       </template>
     </ProjectModal>
   </div>

@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { todayISO } from '@/utils/dates'
+import { normalizeCalendarDate } from '@/utils/datetime'
 
 const props = withDefaults(
   defineProps<{
@@ -16,6 +18,9 @@ const props = withDefaults(
 )
 
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
+
+/** El input nativo solo acepta YYYY-MM-DD; con "2026-11-25T05:00Z" se veía vacío. */
+const displayValue = computed(() => normalizeCalendarDate(props.modelValue) ?? '')
 
 function onInput(e: Event) {
   emit('update:modelValue', (e.target as HTMLInputElement).value)
@@ -40,7 +45,7 @@ if (!props.modelValue && props.defaultToday) {
       <span v-if="required" class="text-[#f4845f]">*</span>
     </label>
     <input
-      :value="modelValue"
+      :value="displayValue"
       type="date"
       :required="required"
       :disabled="disabled"

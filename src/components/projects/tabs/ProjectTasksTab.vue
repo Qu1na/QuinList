@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Search, SlidersHorizontal, ArrowUpDown } from '@lucide/vue'
+import { Search, SlidersHorizontal, ArrowUpDown, UserCheck } from '@lucide/vue'
+import { useAuthStore } from '@/stores/auth'
 import { useProjectsStore } from '@/stores/projects'
 import { useProjectUsers } from '@/composables/useProjectUsers'
 import type { ProjectTaskStatus } from '@/types/projects'
@@ -38,6 +39,32 @@ const filterPriority = ref<Priority | ''>('')
 const filterAssignee = ref('')
 const sortBy = ref<'position' | 'dueDate' | 'priority' | 'title'>('position')
 
+// ── "Mis tareas": preferencia persistente por usuario y proyecto ───────────
+const auth = useAuthStore()
+const myTasksKey = computed(() => `quinlist:my-tasks:${auth.currentUserId ?? 'anon'}:${props.projectId}`)
+function readMyTasksPref(): boolean {
+  try {
+    return localStorage.getItem(myTasksKey.value) === '1'
+  } catch {
+    return false
+  }
+}
+const onlyMine = ref(readMyTasksPref())
+watch(myTasksKey, () => (onlyMine.value = readMyTasksPref()))
+watch(onlyMine, (value) => {
+  try {
+    localStorage.setItem(myTasksKey.value, value ? '1' : '0')
+  } catch {
+    /* almacenamiento bloqueado: solo vale para esta sesión */
+  }
+})
+const myTaskCount = computed(
+  () =>
+    projectsStore
+      .getProjectTasks(props.projectId)
+      .filter((t) => auth.currentUserId && t.assigneeIds.includes(auth.currentUserId)).length,
+)
+
 const project = computed(() => projectsStore.getProject(props.projectId))
 const members = computed(() => projectsStore.getProjectMembers(props.projectId))
 
@@ -58,6 +85,10 @@ const tasks = computed(() => {
   if (filterPriority.value) list = list.filter((t) => t.priority === filterPriority.value)
   if (filterAssignee.value) {
     list = list.filter((t) => t.assigneeIds.includes(filterAssignee.value))
+  }
+  if (onlyMine.value && auth.currentUserId) {
+    const me = auth.currentUserId
+    list = list.filter((t) => t.assigneeIds.includes(me))
   }
 
   list.sort((a, b) => {
@@ -118,6 +149,20 @@ async function moveTask(taskId: string, status: ProjectTaskStatus) {
         </div>
 
         <div class="pkt-header__actions relative">
+          <button
+            type="button"
+            class="pkt-action-btn"
+            :class="{ 'pkt-action-btn--active': onlyMine }"
+            :aria-pressed="onlyMine"
+            title="Mostrar solo las tareas asignadas a mí (se recuerda)"
+            @click="onlyMine = !onlyMine"
+          >
+            <UserCheck :size="16" />
+            Mis tareas
+            <span class="ml-1 rounded-full px-1.5 text-[10px]" :class="onlyMine ? 'bg-[#2d7eb8] text-white' : 'bg-[#ebecf0] text-[#44546f]'">
+              {{ myTaskCount }}
+            </span>
+          </button>
           <button type="button" class="pkt-action-btn" @click="showSort = !showSort; showFilters = false">
             <ArrowUpDown :size="16" />
             Ordenar

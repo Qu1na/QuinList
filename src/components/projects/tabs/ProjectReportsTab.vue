@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useProjectAccess } from '@/utils/projectAccess'
 import { computed } from 'vue'
 import {
   BarChart3,
@@ -37,7 +38,13 @@ const { resolveUser } = useProjectUsers()
 
 const project = computed(() => projectsStore.getProject(props.projectId))
 const currency = computed(() => project.value?.currency ?? DEFAULT_CURRENCY)
-const financeEnabled = computed(() => (project.value ? isProjectFinanceEnabled(project.value) : false))
+const financeAccess = useProjectAccess(props.projectId)
+/** Finanzas visibles solo si el módulo está activo Y el usuario tiene permiso. */
+const financeEnabled = computed(
+  () =>
+    Boolean(project.value && isProjectFinanceEnabled(project.value)) &&
+    financeAccess.canViewFinance.value,
+)
 
 const tasks = computed(() => projectsStore.getProjectTasks(props.projectId))
 const costs = computed(() => projectsStore.getProjectCosts(props.projectId))

@@ -20,6 +20,7 @@ import {
   MessageSquare,
   LifeBuoy,
   ChevronRight,
+  Lock,
   Menu,
   X,
 } from '@lucide/vue'
@@ -152,6 +153,10 @@ const visibleTabGroups = computed(() =>
 )
 
 const activeTab = computed(() => (route.query.tab as ProjectDetailTab) || 'dashboard')
+const restrictedLabel = computed(
+  () => tabGroups.flatMap((g) => g.tabs).find((t) => t.id === activeTab.value)?.label ?? 'esta sección',
+)
+
 const activeTabLabel = computed(
   () =>
     visibleTabGroups.value.flatMap((g) => g.tabs).find((t) => t.id === activeTab.value)?.label ??
@@ -335,7 +340,19 @@ function setTab(tab: ProjectDetailTab) {
             'project-content__inner--chat': activeTab === 'messages',
           }"
         >
-          <slot />
+          <!-- Guardia real: aunque alguien tenga la URL, no ve un módulo sin permiso. -->
+          <slot v-if="tabAllowed(activeTab)" />
+          <div v-else class="project-restricted">
+            <div class="project-restricted__icon"><Lock :size="26" /></div>
+            <h2 class="project-restricted__title">Esta sección no está disponible para ti</h2>
+            <p class="project-restricted__text">
+              Tu rol en el proyecto no incluye «{{ restrictedLabel }}». Si la necesitas, pídele acceso
+              a un administrador del proyecto.
+            </p>
+            <button type="button" class="ql-btn ql-btn--primary" @click="setTab('dashboard')">
+              Volver al dashboard
+            </button>
+          </div>
         </div>
       </div>
     </div>

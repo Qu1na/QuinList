@@ -1,5 +1,6 @@
 import { getMatuClient, isMatuConfigured } from '@/lib/matu'
 import type { OKR, KeyResult, KeyResultUpdate, OKRStatus } from '@/types/v3'
+import { normalizeCalendarDate } from '@/utils/datetime'
 
 const OKR_KEY = 'quinlist_okrs'
 const KR_KEY = 'quinlist_key_results'
@@ -201,7 +202,7 @@ function rowToKR(row: Record<string, unknown>): KeyResult {
     currentValue: Number(row.current_value ?? 0),
     unit: String(row.unit ?? '%'),
     ownerId: row.owner_id ? String(row.owner_id) : null,
-    dueDate: row.due_date ? String(row.due_date) : null,
+    dueDate: row.due_date ? normalizeCalendarDate(String(row.due_date)) : null,
     createdAt: String(row.created_at ?? new Date().toISOString()),
     updatedAt: String(row.updated_at ?? new Date().toISOString()),
   }

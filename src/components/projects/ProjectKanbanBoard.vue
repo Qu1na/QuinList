@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, watch, onUnmounted } from 'vue'
 import draggable from 'vuedraggable'
-import { Plus, Calendar, Paperclip, MessageSquare, X } from '@lucide/vue'
+import { Plus, Clock, AlignLeft, Paperclip, MessageSquare, X } from '@lucide/vue'
 import type { ProjectTask, ProjectTaskStatus } from '@/types/projects'
 import type { Priority } from '@/types'
 import { TASK_STATUS_LABELS, isTaskOverdue, PRIORITY_LABELS } from '@/utils/projectStats'
@@ -139,6 +139,16 @@ function creatorName(task: ProjectTask) {
   return resolveUser(task.createdBy)?.name ?? 'Usuario'
 }
 
+/** Responsables (o el creador si aún no hay responsables). Máx. 3 avatares. */
+function cardPeople(task: ProjectTask) {
+  const people = task.assigneeIds.length ? task.assigneeIds : task.createdBy ? [task.createdBy] : []
+  return people.slice(0, 3)
+}
+
+function extraPeople(task: ProjectTask) {
+  return Math.max(0, task.assigneeIds.length - 3)
+}
+
 function assigneeIds(task: ProjectTask) {
   return task.assigneeIds.filter((id) => id !== task.createdBy).slice(0, 3)
 }
@@ -172,10 +182,11 @@ onUnmounted(() => {
 
 <template>
   <div class="pkt-board-scroll scroll-thin">
-    <div v-for="col in BOARD_COLUMNS" :key="col" class="pkt-col">
+    <div v-for="col in BOARD_COLUMNS" :key="col" class="pkt-col pkt-col--list" :class="`pkt-col--${col}`">
       <h3 class="pkt-col__title">
+        <span class="pkt-col__dot" />
         {{ TASK_STATUS_LABELS[col] }}
-        <span class="pkt-col__count">({{ columnTasks[col].length }})</span>
+        <span class="pkt-col__count">{{ columnTasks[col].length }}</span>
       </h3>
 
       <div class="pkt-col__scroll scroll-thin">
@@ -208,64 +219,57 @@ onUnmounted(() => {
           @change="onChange(col, $event)"
         >
           <template #item="{ element: task }">
-            <article class="pkt-card" @click="emit('select', task.id)">
-              <div class="pkt-card__tags">
-                <span class="pkt-tag" :class="tagClass(task.priority)">
-                  {{ priorityLabel(task.priority) }}
-                </span>
-              </div>
-
-              <h4 class="pkt-card__title">{{ task.title }}</h4>
-
-              <p v-if="task.description" class="pkt-card__desc">
-                {{ task.description }}
-              </p>
-
+            <article
+              class="pkt-card pkt-card--trello"
+              :class="{ 'pkt-card--done': task.status === 'done' }"
+              @click="emit('select', task.id)"
+            >
               <div v-if="coverImage(task)" class="pkt-card__cover">
                 <img :src="coverImage(task)!" :alt="task.title" loading="lazy" />
               </div>
 
-              <div v-if="task.dueDate" class="pkt-card__date-row">
+              <div class="pkt-card__labels">
                 <span
-                  class="pkt-date"
-                  :class="{ 'pkt-date--overdue': isTaskOverdue(task) }"
-                >
-                  <Calendar :size="13" />
-                  {{ formatShortDate(task.dueDate) }}
-                </span>
+                  class="pkt-label"
+                  :class="`pkt-label--${task.priority}`"
+                  :title="`Prioridad ${priorityLabel(task.priority)}`"
+                />
+                <span v-if="task.title.startsWith('[Soporte]')" class="pkt-label pkt-label--support" title="Ticket de soporte" />
               </div>
 
-              <div class="pkt-card__footer">
-                <div class="pkt-card__avatars">
+              <p class="pkt-card__title">{{ task.title }}</p>
+
+              <div class="pkt-card__meta-row">
+                <span
+                  v-if="task.dueDate"
+                  class="pkt-due"
+                  :class="{
+                    'pkt-due--overdue': isTaskOverdue(task),
+                    'pkt-due--done': task.status === 'done',
+                  }"
+                >
+                  <Clock :size="12" />
+                  {{ formatShortDate(task.dueDate) }}
+                </span>
+                <AlignLeft v-if="task.description" :size="14" class="pkt-meta-icon" />
+                <span v-if="commentCount(task)" class="pkt-meta">
+                  <MessageSquare :size="13" /> {{ commentCount(task) }}
+                </span>
+                <span v-if="task.attachments.length" class="pkt-meta">
+                  <Paperclip :size="13" /> {{ task.attachments.length }}
+                </span>
+
+                <span class="pkt-card__people">
                   <UserAvatar
-                    v-if="task.createdBy"
-                    :user-id="task.createdBy"
-                    size="sm"
-                    class="pkt-card__avatar pkt-card__avatar--creator"
-                    :title="`Creada por ${creatorName(task)}`"
-                  />
-                  <UserAvatar
-                    v-for="uid in assigneeIds(task)"
+                    v-for="uid in cardPeople(task)"
                     :key="uid"
                     :user-id="uid"
                     size="sm"
                     class="pkt-card__avatar"
-                    :title="resolveUser(uid)?.name ?? 'Asignado'"
+                    :title="resolveUser(uid)?.name ?? 'Responsable'"
                   />
-                  <span v-if="extraAssignees(task)" class="pkt-card__avatar-more">
-                    +{{ extraAssignees(task) }}
-                  </span>
-                </div>
-                <div class="pkt-card__meta">
-                  <span v-if="commentCount(task)" class="pkt-card__meta-item">
-                    <MessageSquare :size="14" />
-                    {{ commentCount(task) }}
-                  </span>
-                  <span v-if="task.attachments.length" class="pkt-card__meta-item">
-                    <Paperclip :size="14" />
-                    {{ task.attachments.length }}
-                  </span>
-                </div>
+                  <span v-if="extraPeople(task)" class="pkt-card__avatar-more">+{{ extraPeople(task) }}</span>
+                </span>
               </div>
             </article>
           </template>
@@ -298,7 +302,7 @@ onUnmounted(() => {
           @click="startAdding(col)"
         >
           <Plus :size="16" />
-          Añadir tarea
+          Añadir una tarjeta
         </button>
       </div>
     </div>
