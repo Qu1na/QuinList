@@ -103,10 +103,41 @@ body.kanban-dnd-active .kanban-card {
   min-height: 48px;
 }
 
+/*
+ * Arrastre tipo Trello.
+ * La copia que sigue al cursor (.sortable-fallback) NO debe tener transiciones:
+ * Sortable la mueve con transform en cada mousemove y una transición de 150 ms
+ * la dejaba atrasada y a saltos ("duro y brusco").
+ */
+.sortable-fallback {
+  transition: none !important;
+  animation: none !important;
+  rotate: 3deg;
+  opacity: 1 !important;
+  cursor: grabbing !important;
+  pointer-events: none !important;
+  box-shadow:
+    0 12px 24px rgba(9, 30, 66, 0.2),
+    0 2px 6px rgba(9, 30, 66, 0.12) !important;
+  will-change: transform;
+}
+
+/* Mientras se arrastra, sin efectos hover que muevan las tarjetas. */
+body.kanban-dnd-active .kanban-card,
+body.kanban-dnd-active .pkt-card {
+  transition: none;
+}
+
+body.kanban-dnd-active .kanban-card:hover,
+body.kanban-dnd-active .pkt-card:hover {
+  transform: none;
+}
+
 .kanban-ghost {
-  opacity: 0.35;
-  background: #e8f0fe !important;
-  border: 2px dashed #0c66e4 !important;
+  opacity: 1;
+  background: rgba(9, 30, 66, 0.1) !important;
+  border: 0 !important;
+  box-shadow: none !important;
   border-radius: 0.5rem;
   min-height: 2.5rem;
 }
@@ -1580,8 +1611,8 @@ html.auth-screen body {
   opacity: 0.45;
 }
 
-.kanban-card--drag {
-  transform: rotate(2deg);
+.kanban-card--drag,
+.kanban-dragging {
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.14);
 }
 
@@ -1930,9 +1961,11 @@ html.auth-screen body {
 
 .pkt-col__cards {
   display: flex;
+  /* Toda la columna es zona para soltar (antes: 3rem → casi imposible en columnas vacías). */
+  flex: 1 0 auto;
   flex-direction: column;
   gap: 0.75rem;
-  min-height: 3rem;
+  min-height: 100%;
   padding-bottom: 0.35rem;
 }
 
@@ -1956,8 +1989,16 @@ html.auth-screen body {
     0 10px 24px rgba(0, 0, 0, 0.08);
 }
 
+/* Hueco donde caerá la tarjeta (como Trello). */
 .pkt-card--ghost {
-  opacity: 0.35;
+  border: 0 !important;
+  background: rgba(9, 30, 66, 0.08) !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+.pkt-card--ghost > * {
+  visibility: hidden;
 }
 
 .pkt-card--chosen {
@@ -1965,7 +2006,6 @@ html.auth-screen body {
 }
 
 .pkt-card--drag {
-  transform: rotate(2.5deg) scale(1.02);
   box-shadow: 0 16px 32px rgba(0, 0, 0, 0.14);
 }
 

@@ -76,13 +76,13 @@ function onDragChange(evt: {
 }
 
 function onDragEnd() {
-  void store.waitForCardMove().finally(() => {
-    isDragging.value = false
-    endKanbanDrag()
-    store.endCardDrag()
-    syncFromStore()
-    void presence.setActivity('online')
-  })
+  // El store ya se actualizó al soltar (optimista): no esperamos a la red.
+  // Antes las listas quedaban congeladas hasta que respondía el servidor.
+  isDragging.value = false
+  endKanbanDrag()
+  store.endCardDrag()
+  syncFromStore()
+  void presence.setActivity('online')
 }
 
 function startAdding() {
@@ -218,7 +218,7 @@ onUnmounted(() => {
         tag="div"
         class="kanban-drop-zone flex min-h-[48px] flex-1 flex-col gap-2 pb-1"
         :disabled="!canEdit"
-        :animation="200"
+        :animation="160"
         easing="cubic-bezier(0.2, 0, 0, 1)"
         ghost-class="kanban-ghost"
         chosen-class="kanban-chosen"
@@ -231,8 +231,11 @@ onUnmounted(() => {
         :scroll-speed="16"
         :force-fallback="true"
         :fallback-on-body="true"
-        :fallback-tolerance="5"
-        :empty-insert-threshold="24"
+        :fallback-tolerance="4"
+        :delay-on-touch-only="true"
+        :delay="120"
+        :touch-start-threshold="4"
+        :empty-insert-threshold="40"
         :swap-threshold="0.65"
         direction="vertical"
         @start="onDragStart"

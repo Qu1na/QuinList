@@ -600,16 +600,17 @@ export const useQuinListStore = defineStore('quinlist', () => {
     const now = new Date().toISOString()
     const updates = new Map<string, Partial<Card>>()
 
-    fromList.forEach((c, i) => {
-      updates.set(c.id, { position: i })
-    })
-    toList.forEach((c, i) => {
-      updates.set(c.id, {
-        listId: c.listId,
-        position: i,
-        updatedAt: now,
+    // Solo las tarjetas cuya lista o posición cambió (antes: TODAS las de ambas
+    // listas → decenas de escrituras por arrastre). updatedAt siempre se sube
+    // para que un eco realtime viejo no "devuelva" la tarjeta.
+    const collect = (list: Card[]) =>
+      list.forEach((c, i) => {
+        const before = snapshots.get(c.id)
+        if (before && before.position === i && before.listId === c.listId) return
+        updates.set(c.id, { listId: c.listId, position: i, updatedAt: now })
       })
-    })
+    collect(fromList)
+    if (toList !== fromList) collect(toList)
 
     cards.value = cards.value.map((c) => {
       const patch = updates.get(c.id)
@@ -617,7 +618,8 @@ export const useQuinListStore = defineStore('quinlist', () => {
     })
     bumpCardsRevision()
 
-    const affected = new Set([...fromList, ...toList].map((c) => c.id))
+    const affected = new Set(updates.keys())
+    if (affected.size === 0) return
 
     const revert = () => {
       for (const [id, snap] of snapshots) {
@@ -667,9 +669,19 @@ export const useQuinListStore = defineStore('quinlist', () => {
 
     for (const id of affected) markLocalCardWrite(id)
     activeCardMove = promise
-    void promise.finally(() => {
-      if (activeCardMove === promise) activeCardMove = null
-    })
+    void promise
+      .catch(() => {
+        useNotificationStore().push({
+          type: 'card_moved',
+          title: 'No se pudo mover la tarjeta',
+          message: 'Se revirtió el cambio. Revisa tu conexión e inténtalo de nuevo.',
+          userId: useAuthStore().currentUserId ?? 'system',
+          metadata: { cardId, boardId: movedCard.boardId },
+        })
+      })
+      .finally(() => {
+        if (activeCardMove === promise) activeCardMove = null
+      })
   }
 
   async function deleteCard(cardId: string) {
