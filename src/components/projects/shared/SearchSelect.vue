@@ -40,19 +40,19 @@ function normalize(text: string) {
   return text.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
 }
 
-/** Filtra y limita a 50 resultados: con miles de hitos sigue siendo instantáneo. */
-const filtered = computed(() => {
-  const q = normalize(query.value.trim())
-  const list = q
-    ? props.options.filter((o) => normalize(`${o.label} ${o.hint ?? ''}`).includes(q))
-    : props.options
-  return list.slice(0, 50)
+/** Cada palabra escrita debe aparecer (en cualquier orden) en el nombre o el detalle. */
+const matches = computed(() => {
+  const terms = normalize(query.value).split(/\s+/).filter(Boolean)
+  if (!terms.length) return props.options
+  return props.options.filter((o) => {
+    const hay = normalize(`${o.label} ${o.hint ?? ''}`)
+    return terms.every((t) => hay.includes(t))
+  })
 })
 
-const totalMatches = computed(() => {
-  const q = normalize(query.value.trim())
-  return q ? props.options.filter((o) => normalize(`${o.label} ${o.hint ?? ''}`).includes(q)).length : props.options.length
-})
+/** Se muestran máx. 50: con miles de hitos sigue siendo instantáneo. */
+const filtered = computed(() => matches.value.slice(0, 50))
+const totalMatches = computed(() => matches.value.length)
 
 watch(query, () => (active.value = 0))
 

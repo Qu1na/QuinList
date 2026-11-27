@@ -3590,3 +3590,25 @@ a,
 .pkt-col--list .pkt-card--ghost {
   background: rgba(9, 30, 66, 0.1) !important;
 }
+
+/* Editor de documentos tipo Word: ventana amplia y alta */
+.app-window.doc-editor-window {
+  display: flex;
+  max-width: min(68rem, 96vw);
+  height: min(92vh, 62rem);
+  flex-direction: column;
+}
+
+.app-window.doc-editor-window .app-window__body {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.app-window.doc-editor-window .app-window-form {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}

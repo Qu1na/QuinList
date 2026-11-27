@@ -29,6 +29,7 @@ import { formatLoggedHours } from '@/utils/projectReports'
 import type { TeamMemberWorkload } from '@/components/projects/shared/teamMemberTypes'
 import type { SuspendDuration } from '@/services/userModeration'
 import { formatLastSeen } from '@/utils/chatTime'
+import { RESTRICTABLE_MODULES } from '@/utils/projectModules'
 
 export type { TeamMemberWorkload }
 
@@ -49,9 +50,17 @@ const emit = defineEmits<{
   remove: []
   'update:role': [role: UserRole]
   'update:perm': [key: 'canManageTasks' | 'canViewFinance' | 'canManageTeam', value: boolean]
+  'update:modules': [hidden: string[]]
   suspend: [payload: { days: SuspendDuration; reason: string }]
   unsuspend: []
 }>()
+
+function toggleModule(id: string, visible: boolean) {
+  const current = new Set(props.member?.hiddenModules ?? [])
+  if (visible) current.delete(id)
+  else current.add(id)
+  emit('update:modules', [...current])
+}
 
 const menuOpen = ref(false)
 const showSuspendForm = ref(false)
@@ -305,6 +314,25 @@ async function confirmSuspend() {
             >
               {{ opt.label }}
             </button>
+          </div>
+        </div>
+
+        <div class="team-member-modal__section">
+          <h4 class="team-member-modal__section-title">Módulos visibles</h4>
+          <p class="mb-2 text-xs text-[#626f86]">Desmarca lo que esta persona no debe ver. También se bloquea si entra con el enlace directo.</p>
+          <div class="grid grid-cols-2 gap-1.5">
+            <label
+              v-for="mod in RESTRICTABLE_MODULES"
+              :key="mod.id"
+              class="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-[#f7f8f9]"
+            >
+              <input
+                type="checkbox"
+                :checked="!(member.hiddenModules ?? []).includes(mod.id)"
+                @change="toggleModule(mod.id, ($event.target as HTMLInputElement).checked)"
+              />
+              <span class="text-[#172b4d]">{{ mod.label }}</span>
+            </label>
           </div>
         </div>
 

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { UserPlus, Loader2, Ban, ChevronRight } from '@lucide/vue'
 import { useQuinListStore } from '@/stores/quinlist'
 import { useAuthStore } from '@/stores/auth'
@@ -24,6 +25,8 @@ import {
 } from '@/services/userModeration'
 
 const store = useQuinListStore()
+const route = useRoute()
+const router = useRouter()
 const auth = useAuthStore()
 const ui = useUiStore()
 const billing = useBillingStore()
@@ -116,14 +119,29 @@ async function sendInvite() {
   }
 }
 
+/** Clic en una persona → página de detalle con métricas (no un modal). */
 function openMember(userId: string) {
+  void router.push({ name: 'team-member', params: { userId } })
+}
+
+/** "Gestionar acceso" desde la página de detalle abre el gestor de rol/suspensión. */
+function manageMember(userId: string) {
   actionError.value = ''
   selectedUserId.value = userId
 }
 
+watch(
+  () => route.query.manage,
+  (id) => {
+    if (typeof id === 'string' && id) manageMember(id)
+  },
+  { immediate: true },
+)
+
 function closeMember() {
   selectedUserId.value = null
   actionError.value = ''
+  if (route.query.manage) void router.replace({ query: {} })
 }
 
 async function onUpdateRole(role: UserRole) {

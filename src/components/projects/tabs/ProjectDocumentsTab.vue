@@ -4,7 +4,12 @@ import { FolderPlus, FileText, Upload, ChevronRight, Home, Folder } from '@lucid
 import { useProjectsStore } from '@/stores/projects'
 import { formatDateTime } from '@/utils/permissions'
 import { useProjectUsers } from '@/composables/useProjectUsers'
-import { openAttachment, downloadAttachment } from '@/services/storage'
+import { openAttachment, downloadAttachment, deleteStorageFile } from '@/services/storage'
+import RichDocEditor from '@/components/projects/shared/RichDocEditor.vue'
+import { htmlToPlainText } from '@/utils/sanitizeHtml'
+import { useQuinListStore } from '@/stores/quinlist'
+import { useUiStore } from '@/stores/ui'
+import { Loader2 } from '@lucide/vue'
 import ProjectModal from '@/components/projects/shared/ProjectModal.vue'
 import FileExplorerItem from '@/components/projects/shared/FileExplorerItem.vue'
 import FileExplorerDesktop from '@/components/projects/shared/FileExplorerDesktop.vue'
@@ -14,6 +19,105 @@ const props = defineProps<{ projectId: string }>()
 
 const projectsStore = useProjectsStore()
 const { resolveUser } = useProjectUsers()
+
+const quinlist = useQuinListStore()
+const ui = useUiStore()
+
+/** Solo administradores (del espacio o del proyecto) eliminan archivos y carpetas. */
+const isAdmin = computed(() => {
+  const project = projectsStore.getProject(props.projectId)
+  const wsRole = project ? quinlist.getUserRole(project.workspaceId) : null
+  if (wsRole === 'owner' || wsRole === 'admin') return true
+  const mine = projectsStore.getMyProjectMembership(props.projectId)
+  return mine?.role === 'owner' || mine?.role === 'admin'
+})
+
+// ── Editor tipo Word ─────────────────────────────────────────────────────────
+const editorOpen = ref(false)
+const editorDocId = ref<string | null>(null)
+const editorTitle = ref('')
+const editorContent = ref('')
+const editorSaving = ref(false)
+const editorError = ref('')
+
+function openNewDocument() {
+  editorDocId.value = null
+  editorTitle.value = ''
+  editorContent.value = ''
+  editorError.value = ''
+  editorOpen.value = true
+}
+
+function openDocument(docId: string) {
+  const doc = documents.value.find((d) => d.id === docId)
+  if (!doc) return
+  editorDocId.value = doc.id
+  editorTitle.value = doc.title
+  editorContent.value = doc.content
+  editorError.value = ''
+  editorOpen.value = true
+}
+
+async function saveDocument() {
+  if (!editorTitle.value.trim()) {
+    editorError.value = 'Ponle un título al documento'
+    return
+  }
+  editorSaving.value = true
+  editorError.value = ''
+  try {
+    if (editorDocId.value) {
+      await projectsStore.updateDocument(editorDocId.value, {
+        title: editorTitle.value.trim(),
+        content: editorContent.value,
+      })
+    } else {
+      const doc = await projectsStore.addDocument(
+        props.projectId,
+        editorTitle.value,
+        editorContent.value,
+        currentFolderId.value,
+        'Documento',
+      )
+      editorDocId.value = doc?.id ?? null
+    }
+    editorOpen.value = false
+  } catch (err) {
+    editorError.value = err instanceof Error ? err.message : 'No se pudo guardar el documento'
+  } finally {
+    editorSaving.value = false
+  }
+}
+
+async function removeItem(item: ExplorerEntry) {
+  if (!isAdmin.value) return
+  const isFolder = item.kind === 'folder'
+  const ok = await ui.confirm({
+    title: isFolder ? 'Eliminar carpeta' : 'Eliminar archivo',
+    message: isFolder
+      ? `¿Eliminar «${item.name}» y sus subcarpetas? Los documentos que contiene pasan a la raíz.`
+      : `¿Eliminar «${item.name}»? Esta acción no se puede deshacer.`,
+    confirmText: 'Eliminar',
+    variant: 'danger',
+  })
+  if (!ok) return
+  if (item.kind === 'folder') {
+    await projectsStore.deleteFolder(item.id)
+    return
+  }
+  const docId = item.kind === 'file' ? item.docId : item.id
+  const doc = documents.value.find((d) => d.id === docId)
+  if (item.kind === 'file' && doc && doc.attachments.length > 1) {
+    // Documento con varios archivos: se quita solo ese archivo.
+    await projectsStore.updateDocument(doc.id, {
+      attachments: doc.attachments.filter((a) => a.id !== item.attachment.id),
+    })
+    void deleteStorageFile(item.attachment)
+    return
+  }
+  for (const att of doc?.attachments ?? []) void deleteStorageFile(att)
+  await projectsStore.deleteDocument(docId)
+}
 
 const currentFolderId = ref<string | null>(null)
 const showNewFolder = ref(false)
@@ -43,7 +147,7 @@ const folderDocs = computed(() =>
 type ExplorerEntry =
   | { kind: 'folder'; id: string; name: string; createdAt: string }
   | { kind: 'doc'; id: string; name: string; subtitle: string; attachment?: Attachment }
-  | { kind: 'file'; id: string; name: string; subtitle: string; attachment: Attachment }
+  | { kind: 'file'; id: string; docId: string; name: string; subtitle: string; attachment: Attachment }
 
 const explorerItems = computed((): ExplorerEntry[] => {
   const items: ExplorerEntry[] = childFolders.value.map((f) => ({
@@ -59,6 +163,7 @@ const explorerItems = computed((): ExplorerEntry[] => {
         items.push({
           kind: 'file',
           id: `${doc.id}-${att.id}`,
+          docId: doc.id,
           name: att.name,
           subtitle: `${userName(doc.createdBy)} · ${formatDateTime(att.uploadedAt)}`,
           attachment: att,
@@ -69,7 +174,7 @@ const explorerItems = computed((): ExplorerEntry[] => {
         kind: 'doc',
         id: doc.id,
         name: doc.title,
-        subtitle: `${userName(doc.createdBy)} · ${formatDateTime(doc.createdAt)}`,
+        subtitle: htmlToPlainText(doc.content).slice(0, 60) || `${userName(doc.createdBy)} · ${formatDateTime(doc.updatedAt || doc.createdAt)}`,
       })
     }
   }
@@ -155,6 +260,8 @@ function userName(id: string | null) {
 function onItemClick(item: ExplorerEntry) {
   if (item.kind === 'folder') {
     currentFolderId.value = item.id
+  } else if (item.kind === 'doc') {
+    openDocument(item.id)
   }
 }
 
@@ -183,7 +290,7 @@ function onDownload(item: ExplorerEntry) {
           <FolderPlus :size="18" />
           Nueva carpeta
         </button>
-        <button type="button" class="ql-btn ql-btn--primary" @click="showNewDoc = true">
+        <button type="button" class="ql-btn ql-btn--primary" @click="openNewDocument">
           <FileText :size="18" />
           Nuevo documento
         </button>
@@ -233,6 +340,8 @@ function onDownload(item: ExplorerEntry) {
           :type="item.kind === 'file' ? item.attachment.type : item.kind === 'doc' ? 'text/plain' : ''"
           :attachment="item.kind === 'file' ? item.attachment : null"
           :show-actions="item.kind === 'file'"
+          :deletable="isAdmin"
+          @delete="removeItem(item)"
           @click="onItemClick(item)"
           @open="onOpen(item)"
           @download="onDownload(item)"
@@ -253,6 +362,33 @@ function onDownload(item: ExplorerEntry) {
       <template #footer>
         <button type="button" class="btn-brand-ghost" @click="showNewFolder = false">Cancelar</button>
         <button type="button" class="btn-brand" @click="createFolder">Crear</button>
+      </template>
+    </ProjectModal>
+
+    <ProjectModal
+      v-if="editorOpen"
+      :title="editorDocId ? editorTitle || 'Documento' : 'Nuevo documento'"
+      subtitle="Editor de documentos · se guarda en el proyecto"
+      size="lg"
+      class="doc-editor-window"
+      @close="editorOpen = false"
+    >
+      <div class="flex h-full min-h-0 flex-col gap-3">
+        <input
+          v-model="editorTitle"
+          class="project-create-modal__input text-lg font-semibold"
+          placeholder="Título del documento"
+          maxlength="160"
+        />
+        <RichDocEditor v-model="editorContent" class="min-h-0 flex-1" placeholder="Escribe aquí tu documento… Usa los títulos y listas de la barra." />
+        <p v-if="editorError" class="text-sm text-red-600">{{ editorError }}</p>
+      </div>
+      <template #footer>
+        <button type="button" class="btn-brand-ghost" @click="editorOpen = false">Cancelar</button>
+        <button type="button" class="btn-brand" :disabled="editorSaving" @click="saveDocument">
+          <Loader2 v-if="editorSaving" :size="16" class="animate-spin" />
+          Guardar documento
+        </button>
       </template>
     </ProjectModal>
 

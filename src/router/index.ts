@@ -65,6 +65,7 @@ const router = createRouter({
         { path: 'issues', name: 'issues', component: () => import('../views/IssuesView.vue') },
         { path: 'releases', name: 'releases', component: () => import('../views/ReleasesView.vue') },
         { path: 'team', name: 'team', component: () => import('../views/TeamView.vue') },
+        { path: 'team/:userId', name: 'team-member', component: () => import('../views/TeamMemberView.vue') },
         { path: 'projects', name: 'projects', component: () => import('../views/ProjectsView.vue') },
         {
           path: 'projects/:projectId',

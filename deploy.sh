@@ -195,6 +195,11 @@ git_pull() {
       fi
     fi
 
+    # El prerender reescribe estos archivos en public/ en cada build: se descartan
+    # para que no bloqueen el pull ("Your local changes would be overwritten").
+    git checkout -- public/llms.txt public/llms-full.txt public/sitemap.xml \
+      public/sitemap-index.xml public/robots.txt 2>/dev/null || true
+
     git pull --ff-only
 
     # Restaurar .env del servidor (prioridad a secretos locales)

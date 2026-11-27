@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { Download, ExternalLink, Folder } from '@lucide/vue'
+import { Download, ExternalLink, Folder, Trash2 } from '@lucide/vue'
 import type { Attachment } from '@/types'
 import { getAttachmentPublicUrl } from '@/services/storage'
 import {
@@ -20,14 +20,17 @@ const props = withDefaults(
     size?: number
     isFolder?: boolean
     showActions?: boolean
+    /** Muestra el botón de eliminar (solo administradores). */
+    deletable?: boolean
   }>(),
-  { type: '', showActions: true },
+  { type: '', showActions: true, deletable: false },
 )
 
 const emit = defineEmits<{
   click: []
   open: []
   download: []
+  delete: []
 }>()
 
 const typeInfo = computed(() =>
@@ -55,6 +58,11 @@ function onOpen(e: Event) {
 function onDownload(e: Event) {
   e.stopPropagation()
   emit('download')
+}
+
+function onDelete(e: Event) {
+  e.stopPropagation()
+  emit('delete')
 }
 </script>
 
@@ -95,6 +103,18 @@ function onDownload(e: Event) {
       </div>
     </div>
 
+    <span
+      v-if="deletable"
+      role="button"
+      tabindex="0"
+      class="fx-item__delete"
+      :title="isFolder ? 'Eliminar carpeta' : 'Eliminar'"
+      @click="onDelete"
+      @keydown.enter="onDelete"
+    >
+      <Trash2 :size="14" />
+    </span>
+
     <p class="fx-item__name">{{ name }}</p>
     <p v-if="subtitle" class="fx-item__meta">{{ subtitle }}</p>
     <p v-else-if="size" class="fx-item__meta">{{ formatFileSize(size) }} · {{ typeInfo.label }}</p>
@@ -103,7 +123,27 @@ function onDownload(e: Event) {
 </template>
 
 <style scoped>
+.fx-item__delete {
+  position: absolute;
+  top: 0.35rem;
+  right: 0.35rem;
+  display: none;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 0.45rem;
+  background: #fff;
+  color: #c9372c;
+  box-shadow: 0 1px 3px rgba(9, 30, 66, 0.2);
+}
+
+.fx-item:hover .fx-item__delete,
+.fx-item__delete:focus-visible {
+  display: grid;
+}
+
 .fx-item {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;

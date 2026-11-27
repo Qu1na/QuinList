@@ -298,6 +298,12 @@ async function onUnsuspendMember() {
     console.error('[ProjectTeamTab] unsuspend:', err)
   }
 }
+
+async function onUpdateModules(hidden: string[]) {
+  const m = selectedMember.value
+  if (!m) return
+  await projectsStore.updateProjectMember(m.id, { hiddenModules: hidden })
+}
 </script>
 
 <template>
@@ -527,6 +533,7 @@ async function onUnsuspendMember() {
       @remove="onRemoveSelected"
       @update:role="onUpdateRole"
       @update:perm="onUpdatePerm"
+      @update:modules="onUpdateModules"
       @suspend="onSuspendMember"
       @unsuspend="onUnsuspendMember"
     />

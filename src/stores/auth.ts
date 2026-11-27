@@ -403,6 +403,7 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function logout(): Promise<void> {
+    void import('@/services/sessionTracking').then((m) => m.stopSessionTracking())
     if (isMatuConfigured()) {
       await getMatuClient().auth.signOut()
     } else {

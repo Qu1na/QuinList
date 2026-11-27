@@ -44,6 +44,26 @@ async function bootstrap() {
   const app = hydrate ? createSSRApp(App) : createApp(App)
   app.use(pinia)
   app.use(router)
+
+  // Registro de sesiones: solo dentro de la app privada (no pesa en páginas públicas).
+  let trackingReady = false
+  router.afterEach((to) => {
+    if (trackingReady || !to.path.startsWith('/app')) return
+    trackingReady = true
+    void (async () => {
+      const [{ watch }, { useAuthStore }, tracking] = await Promise.all([
+        import('vue'),
+        import('./stores/auth'),
+        import('./services/sessionTracking'),
+      ])
+      const auth = useAuthStore()
+      watch(
+        () => auth.currentUserId,
+        (uid) => (uid ? tracking.startSessionTracking(uid) : tracking.stopSessionTracking()),
+        { immediate: true },
+      )
+    })()
+  })
   setupRouterSeo(router)
 
   // Para hidratar, los componentes de la ruta (carga diferida) deben estar listos.
@@ -62,6 +82,7 @@ async function bootstrap() {
       ])
       await useQuinListStore().init()
       await Promise.all([useNotificationStore().init(), useProjectsStore().init()])
+
     } catch (err) {
       console.error('[bootstrap] Error cargando datos:', err)
     }

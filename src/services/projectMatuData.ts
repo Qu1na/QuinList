@@ -582,6 +582,7 @@ function toMember(row: Record<string, unknown>): ProjectMember {
     canManageTasks: Boolean(row.can_manage_tasks),
     canManageTeam: Boolean(row.can_manage_team),
     joinedAt: calDate(row.joined_at) ?? String(row.joined_at ?? ''),
+    hiddenModules: fromJsonb<string[]>(row.hidden_modules, []),
   }
 }
 
@@ -595,6 +596,7 @@ function memberToDb(m: ProjectMember): Record<string, unknown> {
     can_manage_tasks: m.canManageTasks,
     can_manage_team: m.canManageTeam,
     joined_at: m.joinedAt,
+    hidden_modules: toJsonb(m.hiddenModules ?? [], []),
   }
 }
 

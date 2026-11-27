@@ -27,6 +27,7 @@ import {
 import type { ProjectDetailTab } from '@/types/projects'
 import { useProjectsStore } from '@/stores/projects'
 import { useAuthStore } from '@/stores/auth'
+import { useQuinListStore } from '@/stores/quinlist'
 import { useProjectAccess } from '@/utils/projectAccess'
 import ProjectStatusBadge from './shared/ProjectStatusBadge.vue'
 import ProjectProgressRing from './shared/ProjectProgressRing.vue'
@@ -131,7 +132,20 @@ const tabGroups: { label: string; tabs: { id: ProjectDetailTab; label: string; i
   },
 ]
 
+/** Administradores del espacio o del proyecto ven todo; al resto se le aplican sus módulos ocultos. */
+const quinlistStore = useQuinListStore()
+const isProjectAdmin = computed(() => {
+  const wsRole = project.value ? quinlistStore.getUserRole(project.value.workspaceId) : null
+  if (wsRole === 'owner' || wsRole === 'admin') return true
+  const m = access.membership.value
+  return access.canEditProject.value && (!m || m.role === 'owner' || m.role === 'admin')
+})
+
 function tabAllowed(tabId: ProjectDetailTab): boolean {
+  if (tabId !== 'dashboard' && !isProjectAdmin.value) {
+    const hidden = access.membership.value?.hiddenModules ?? []
+    if (hidden.includes(tabId)) return false
+  }
   if (tabId === 'finance') {
     return (
       access.canViewFinance.value &&

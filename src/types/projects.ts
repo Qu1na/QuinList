@@ -262,6 +262,8 @@ export interface ProjectMember {
   canManageTasks: boolean
   canManageTeam: boolean
   joinedAt: string
+  /** Módulos del proyecto que esta persona NO puede ver (ej. ['finance','documents']). */
+  hiddenModules?: string[]
 }
 
 export interface ProjectTaskComment {
