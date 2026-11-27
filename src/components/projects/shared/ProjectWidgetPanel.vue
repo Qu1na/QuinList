@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { Check, Copy, ExternalLink, LifeBuoy, Loader2, Plus, Trash2 } from '@lucide/vue'
+import { Check, Copy, ExternalLink, LifeBuoy, Loader2, Trash2 } from '@lucide/vue'
 import { useAuthStore } from '@/stores/auth'
 import { useProjectsStore } from '@/stores/projects'
 import { useUiStore } from '@/stores/ui'
@@ -24,7 +24,12 @@ const props = defineProps<{
   /** Tickets recibidos por widget (id → total). */
   ticketCounts?: Record<string, number>
 }>()
-const emit = defineEmits<{ changed: [widgets: ProjectWidget[]] }>()
+const emit = defineEmits<{
+  changed: [widgets: ProjectWidget[]]
+  state: [
+    state: { loading: boolean; missingTable: boolean; canManage: boolean; busy: boolean; error: string }
+  ]
+}>()
 
 const auth = useAuthStore()
 const projectsStore = useProjectsStore()
@@ -199,41 +204,39 @@ async function copy(text: string, id: string) {
     error.value = 'No se pudo copiar al portapapeles'
   }
 }
+
+watch(
+  [loading, missingTable, canManage, busy, error],
+  () =>
+    emit('state', {
+      loading: loading.value,
+      missingTable: missingTable.value,
+      canManage: canManage.value,
+      busy: busy.value,
+      error: error.value,
+    }),
+  { immediate: true },
+)
+
+defineExpose({ createWidget })
 </script>
 
 <template>
-  <div class="project-card project-card--lg">
-    <div class="mb-1 flex flex-wrap items-center justify-between gap-3">
+  <!-- Sin widgets la página muestra su propio onboarding; aquí solo se configura. -->
+  <div v-if="!loading && widgets.length" class="project-card project-card--lg">
+    <div class="mb-5">
       <h3 class="flex items-center gap-2 text-base font-semibold text-[#172b4d]">
         <LifeBuoy :size="20" class="text-[#0c66e4]" />
-        Configuración de widgets
+        Configuración e instalación
       </h3>
-      <button
-        v-if="canManage && !missingTable"
-        type="button"
-        class="ql-btn ql-btn--primary text-sm"
-        :disabled="busy"
-        @click="createWidget"
-      >
-        <Plus :size="16" /> Nuevo widget
-      </button>
-    </div>
-    <p class="mb-5 text-sm text-[#626f86]">
-      Inserta un formulario de soporte en el software de tus clientes. Cada ticket llega como una
-      <strong>tarea</strong> en este proyecto, con el nombre y correo del cliente.
-    </p>
-
-    <div v-if="loading" class="flex items-center gap-2 text-sm text-[#626f86]">
-      <Loader2 :size="16" class="animate-spin" /> Cargando…
+      <p class="mt-1 text-sm text-[#626f86]">
+        Personaliza cada widget y copia el código para el software de tu cliente.
+      </p>
     </div>
 
-    <div v-else-if="missingTable" class="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+    <div v-if="missingTable" class="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
       Para activar el widget ejecuta <code>docs/migration-support-widget.sql</code> en la consola SQL de
       MatuDB y vuelve a abrir esta sección.
-    </div>
-
-    <div v-else-if="!widgets.length" class="rounded-lg border border-dashed border-[#dcdfe4] p-6 text-center text-sm text-[#626f86]">
-      Aún no hay widgets. {{ canManage ? 'Crea uno para obtener el código de instalación.' : 'Pide a un administrador que cree uno.' }}
     </div>
 
     <div v-else class="space-y-6">
