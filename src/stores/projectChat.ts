@@ -28,6 +28,15 @@ import { resolveMentionedUserIds } from '@/utils/mentions'
 import { notifyMention, notifyProjectChat } from '@/services/projectNotifications'
 import { messagePreview } from '@/utils/renderMentions'
 import { useProjectsStore } from './projects'
+import { useQuinListStore } from './quinlist'
+import {
+  createChannel as createChannelRecord,
+  deleteChannel as deleteChannelRecord,
+  loadChannels,
+  subscribeChannels,
+  updateChannel as updateChannelRecord,
+  type ProjectChatChannel,
+} from '@/services/projectChatChannels'
 
 export const useProjectChatStore = defineStore('projectChat', () => {
   const projectId = ref<string | null>(null)
@@ -40,6 +49,82 @@ export const useProjectChatStore = defineStore('projectChat', () => {
   const teamUsers = ref<{ id: string; name: string; email?: string }[]>([])
   const typingUserIds = ref<string[]>([])
   const presence = ref<ProjectPresence[]>([])
+  /** Canales extra del proyecto (#general es implícito: id null). */
+  const channels = ref<ProjectChatChannel[]>([])
+  const activeChannelId = ref<string | null>(null)
+  let unsubscribeChannels: (() => void) | null = null
+
+  /** Administrador del proyecto o del espacio: crea y gestiona canales. */
+  const canManageChannels = computed(() => {
+    const auth = useAuthStore()
+    if (!projectId.value || !auth.currentUserId) return false
+    const projectsStore = useProjectsStore()
+    const project = projectsStore.getProject(projectId.value)
+    const wsRole = project ? useQuinListStore().getUserRole(project.workspaceId) : null
+    if (wsRole === 'owner' || wsRole === 'admin') return true
+    const mine = projectsStore.getMyProjectMembership(projectId.value)
+    return mine?.role === 'owner' || mine?.role === 'admin'
+  })
+
+  /** Canales que el usuario puede ver: públicos, privados donde es miembro, o todos si es admin. */
+  const visibleChannels = computed(() => {
+    const auth = useAuthStore()
+    return channels.value.filter(
+      (c) => !c.isPrivate || canManageChannels.value || (auth.currentUserId && c.memberIds.includes(auth.currentUserId)),
+    )
+  })
+
+  const activeChannel = computed(
+    () => visibleChannels.value.find((c) => c.id === activeChannelId.value) ?? null,
+  )
+
+  /** Mensajes del canal activo (los de canales sin acceso nunca se muestran). */
+  const channelMessages = computed(() =>
+    messages.value.filter((m) => (m.channelId ?? null) === (activeChannel.value?.id ?? null)),
+  )
+
+  function unreadFor(channelId: string | null) {
+    const auth = useAuthStore()
+    const since = lastReadAt.value
+    return messages.value.filter(
+      (m) =>
+        (m.channelId ?? null) === channelId &&
+        !m.pending &&
+        m.userId !== auth.currentUserId &&
+        (!since || m.createdAt > since),
+    ).length
+  }
+
+  function setActiveChannel(id: string | null) {
+    activeChannelId.value = id
+    if (viewActive.value) void markRead()
+  }
+
+  async function createChannel(input: { name: string; description?: string; isPrivate: boolean; memberIds: string[] }) {
+    const auth = useAuthStore()
+    if (!projectId.value || !auth.currentUserId) return null
+    if (!canManageChannels.value) throw new Error('Solo los administradores crean canales')
+    const name = input.name.trim()
+    if (!name) throw new Error('Ponle un nombre al canal')
+    const channel = await createChannelRecord({ ...input, projectId: projectId.value, createdBy: auth.currentUserId })
+    if (!channels.value.some((c) => c.id === channel.id)) channels.value.push(channel)
+    activeChannelId.value = channel.id
+    return channel
+  }
+
+  async function updateChannel(id: string, updates: Partial<Pick<ProjectChatChannel, 'name' | 'description' | 'isPrivate' | 'memberIds'>>) {
+    if (!canManageChannels.value) throw new Error('Solo los administradores gestionan canales')
+    await updateChannelRecord(id, updates)
+    const idx = channels.value.findIndex((c) => c.id === id)
+    if (idx !== -1) channels.value[idx] = { ...channels.value[idx]!, ...updates }
+  }
+
+  async function removeChannel(id: string) {
+    if (!canManageChannels.value) throw new Error('Solo los administradores eliminan canales')
+    await deleteChannelRecord(id)
+    channels.value = channels.value.filter((c) => c.id !== id)
+    if (activeChannelId.value === id) activeChannelId.value = null
+  }
 
   let unsubscribeRealtime: (() => void) | null = null
   let unsubscribeTyping: (() => void) | null = null
@@ -123,6 +208,11 @@ export const useProjectChatStore = defineStore('projectChat', () => {
 
   async function handleRealtime(event: ProjectChatRealtimeEvent, message: ProjectChatMessage) {
     if (message.projectId !== projectId.value) return
+    // Mensajes de canales privados sin acceso: ni se guardan en memoria.
+    if (message.channelId && !channels.value.some((c) => c.id === message.channelId)) {
+      await refreshChannels()
+    }
+    if (message.channelId && !visibleChannels.value.some((c) => c.id === message.channelId)) return
     await ensureUserProfile(message.userId)
     if (event === 'DELETE') {
       removeMessage(message.id)
@@ -180,7 +270,11 @@ export const useProjectChatStore = defineStore('projectChat', () => {
 
       loading.value = messages.value.length === 0
       try {
-        messages.value = await loadProjectChatMessages(projectIdParam)
+        startChannels(projectIdParam)
+        const [loaded] = await Promise.all([loadProjectChatMessages(projectIdParam), refreshChannels()])
+        // Solo se guardan en memoria los mensajes de canales a los que tengo acceso.
+        const allowed = new Set(visibleChannels.value.map((c) => c.id))
+        messages.value = loaded.filter((m) => !m.channelId || allowed.has(m.channelId))
       } finally {
         loading.value = false
       }
@@ -236,6 +330,10 @@ export const useProjectChatStore = defineStore('projectChat', () => {
     unsubscribeTyping?.()
     unsubscribeRead?.()
     unsubscribePresence?.()
+    unsubscribeChannels?.()
+    unsubscribeChannels = null
+    channels.value = []
+    activeChannelId.value = null
     unsubscribeRealtime = null
     unsubscribeTyping = null
     unsubscribeRead = null
@@ -289,6 +387,7 @@ export const useProjectChatStore = defineStore('projectChat', () => {
       status: 'sending',
       readBy: [],
       pending: true,
+      channelId: activeChannel.value?.id ?? null,
     }
     upsertMessage(optimistic)
 
@@ -300,6 +399,7 @@ export const useProjectChatStore = defineStore('projectChat', () => {
         trimmed,
         mentionIds,
         file,
+        activeChannel.value?.id ?? null,
       )
       replaceMessage(tempId, msg)
       await markRead()
@@ -308,17 +408,21 @@ export const useProjectChatStore = defineStore('projectChat', () => {
       const project = projectsStore.getProject(projectId.value)
       const authorName = auth.currentUser?.name ?? 'Alguien'
 
+      const channel = activeChannel.value
+      const where = channel ? `#${channel.name} · ${project?.name ?? 'proyecto'}` : project?.name ?? 'proyecto'
+      // En canales privados solo se notifica a sus miembros.
+      const allowed = (id: string) => !channel?.isPrivate || channel.memberIds.includes(id)
       if (mentionIds.length) {
-        const recipients = mentionIds.filter((id) => id !== auth.currentUserId)
-        notifyMention(recipients, project?.name ?? 'proyecto', preview, {
+        const recipients = mentionIds.filter((id) => id !== auth.currentUserId && allowed(id))
+        notifyMention(recipients, where, preview, {
           projectId: projectId.value,
           tab: 'messages',
         })
       } else {
         const recipients = teamUsers.value
           .map((u) => u.id)
-          .filter((id) => id !== auth.currentUserId)
-        notifyProjectChat(recipients, project?.name ?? 'Proyecto', projectId.value, authorName, preview)
+          .filter((id) => id !== auth.currentUserId && allowed(id))
+        notifyProjectChat(recipients, where, projectId.value, authorName, preview)
       }
     } catch (err) {
       removeMessage(tempId)
@@ -328,10 +432,39 @@ export const useProjectChatStore = defineStore('projectChat', () => {
     }
   }
 
+  async function refreshChannels() {
+    if (!projectId.value) return
+    channels.value = await loadChannels(projectId.value)
+  }
+
+  function startChannels(pid: string) {
+    unsubscribeChannels?.()
+    unsubscribeChannels = subscribeChannels(pid, (event, channel) => {
+      const idx = channels.value.findIndex((c) => c.id === channel.id)
+      if (event === 'DELETE') {
+        if (idx !== -1) channels.value.splice(idx, 1)
+        if (activeChannelId.value === channel.id) activeChannelId.value = null
+      } else if (idx === -1) channels.value.push(channel)
+      else channels.value[idx] = channel
+    })
+  }
+
   return {
     projectId,
     viewActive,
     messages,
+    channels,
+    visibleChannels,
+    activeChannelId,
+    activeChannel,
+    channelMessages,
+    canManageChannels,
+    unreadFor,
+    setActiveChannel,
+    createChannel,
+    updateChannel,
+    removeChannel,
+    startChannels,
     loading,
     sending,
     error,

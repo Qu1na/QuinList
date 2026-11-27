@@ -22,7 +22,12 @@ import {
   formatMoney,
   TRANSACTION_CATEGORIES,
   PAYMENT_METHOD_LABELS,
+  monthlyStatement,
+  totalsByPayee,
 } from '@/utils/projectFinance'
+import { CalendarRange, Users as UsersIcon } from '@lucide/vue'
+import SearchSelect, { type SearchSelectOption } from '@/components/projects/shared/SearchSelect.vue'
+import { useAssignableUsers } from '@/composables/useAssignableUsers'
 import { formatDate } from '@/utils/permissions'
 import { todayCalendarDate } from '@/utils/datetime'
 import { DEFAULT_CURRENCY } from '@/utils/currency'
@@ -49,6 +54,13 @@ const ledger = computed(() =>
 const cashFlow = computed(() => cashFlowByMonth(transactions.value))
 const expenseCategories = computed(() => categoryBreakdown(transactions.value, 'expense'))
 const incomeCategories = computed(() => categoryBreakdown(transactions.value, 'income'))
+const months = computed(() => (project.value ? monthlyStatement(project.value, transactions.value) : []))
+const payees = computed(() => totalsByPayee(transactions.value))
+const monthFilter = ref('')
+const team = useAssignableUsers(() => props.projectId)
+const teamOptions = computed<SearchSelectOption[]>(() =>
+  team.value.map((u) => ({ value: u.id, label: u.name, hint: u.email })),
+)
 
 const showAdd = ref(false)
 const txType = ref<TransactionType>('expense')
@@ -66,6 +78,8 @@ const txForm = ref({
   reference: '',
   notes: '',
   date: todayCalendarDate(),
+  payee: '',
+  payeeUserId: '',
 })
 
 const inputClass = 'ql-input'
@@ -90,11 +104,13 @@ const filteredLedger = computed(() => {
   const q = search.value.trim().toLowerCase()
   return ledger.value.filter((t) => {
     if (typeFilter.value !== 'all' && t.type !== typeFilter.value) return false
+    if (monthFilter.value && !(t.date || '').startsWith(monthFilter.value)) return false
     if (!q) return true
     return (
       t.title.toLowerCase().includes(q) ||
       t.category.toLowerCase().includes(q) ||
-      t.reference.toLowerCase().includes(q)
+      t.reference.toLowerCase().includes(q) ||
+      payeeName(t).toLowerCase().includes(q)
     )
   })
 })
@@ -109,13 +125,29 @@ function openAdd(type: TransactionType) {
     reference: '',
     notes: '',
     date: todayCalendarDate(),
+    payee: '',
+    payeeUserId: '',
   }
   showAdd.value = true
 }
 
+function payeeName(tx: { payee?: string; payeeUserId?: string | null }) {
+  if (tx.payeeUserId) return resolveUser(tx.payeeUserId)?.name ?? tx.payee ?? ''
+  return tx.payee ?? ''
+}
+
+const isPayroll = computed(() => /nómina|honorarios|personal/i.test(txForm.value.category))
+
 async function saveTransaction() {
   if (!txForm.value.title.trim() || txForm.value.amount <= 0) return
-  const payload = { type: txType.value, ...txForm.value }
+  const { payeeUserId, payee, ...rest } = txForm.value
+  const teamName = payeeUserId ? resolveUser(payeeUserId)?.name ?? '' : ''
+  const payload = {
+    type: txType.value,
+    ...rest,
+    payee: payeeUserId ? teamName : payee.trim(),
+    payeeUserId: payeeUserId || null,
+  }
   showAdd.value = false
   try {
     await projectsStore.addTransaction(props.projectId, payload)
@@ -256,6 +288,64 @@ function userName(id: string | null) {
       </div>
     </div>
 
+    <div class="grid gap-5 lg:grid-cols-5">
+      <div class="project-card project-card--lg lg:col-span-3">
+        <h3 class="mb-1 flex items-center gap-2 text-base font-semibold text-[#172b4d]">
+          <CalendarRange :size="20" /> Trazabilidad mensual
+        </h3>
+        <p class="mb-4 text-sm text-[#626f86]">Cuánto entró y salió cada mes, y con cuánto cerró el proyecto. Clic en un mes para ver sus movimientos.</p>
+        <div class="ql-table-wrap overflow-x-auto">
+          <table class="ql-table min-w-[520px]">
+            <thead>
+              <tr>
+                <th>Mes</th>
+                <th class="text-right">Entradas</th>
+                <th class="text-right">Salidas</th>
+                <th class="text-right">Neto</th>
+                <th class="text-right">Saldo al cierre</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="m in months"
+                :key="m.key"
+                class="cursor-pointer"
+                :class="{ 'bg-[#f5f9ff]': monthFilter === m.key }"
+                @click="monthFilter = monthFilter === m.key ? '' : m.key"
+              >
+                <td class="font-medium text-[#172b4d]">{{ m.label }} <span class="text-xs text-[#8590a2]">· {{ m.count }}</span></td>
+                <td class="text-right text-[#1f845a]">+{{ fmt(m.income) }}</td>
+                <td class="text-right text-[#c9372c]">-{{ fmt(m.expenses) }}</td>
+                <td class="text-right font-semibold" :class="m.net >= 0 ? 'text-[#1f845a]' : 'text-[#c9372c]'">{{ fmt(m.net) }}</td>
+                <td class="text-right font-semibold text-[#172b4d]">{{ fmt(m.closing) }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p v-if="!months.length" class="py-6 text-center text-sm text-[#626f86]">Aún no hay movimientos.</p>
+      </div>
+
+      <div class="project-card project-card--lg lg:col-span-2">
+        <h3 class="mb-1 flex items-center gap-2 text-base font-semibold text-[#172b4d]">
+          <UsersIcon :size="20" /> Pagos por persona
+        </h3>
+        <p class="mb-4 text-sm text-[#626f86]">Nómina, contratistas y abonos de clientes.</p>
+        <ul v-if="payees.length" class="divide-y divide-[#f1f2f4]">
+          <li v-for="p in payees" :key="p.userId ?? p.name" class="flex items-center justify-between gap-3 py-2.5">
+            <span class="min-w-0">
+              <span class="block truncate font-medium text-[#172b4d]">{{ p.userId ? resolveUser(p.userId)?.name ?? p.name : p.name }}</span>
+              <span class="text-xs text-[#8590a2]">{{ p.count }} movimiento{{ p.count === 1 ? '' : 's' }}{{ p.userId ? ' · equipo' : '' }}</span>
+            </span>
+            <span class="text-right text-sm">
+              <span v-if="p.paid" class="block font-semibold text-[#c9372c]">-{{ fmt(p.paid) }}</span>
+              <span v-if="p.received" class="block font-semibold text-[#1f845a]">+{{ fmt(p.received) }}</span>
+            </span>
+          </li>
+        </ul>
+        <p v-else class="py-6 text-center text-sm text-[#626f86]">Indica «Pagado a» al registrar un movimiento para verlo aquí.</p>
+      </div>
+    </div>
+
     <div class="project-card project-card--lg">
       <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h3 class="flex items-center gap-2 text-base font-semibold text-[#172b4d]">
@@ -268,6 +358,10 @@ function userName(id: string | null) {
             <option value="income">Ingresos</option>
             <option value="expense">Egresos</option>
           </select>
+          <select v-model="monthFilter" class="ql-input w-auto min-w-[160px] py-2">
+            <option value="">Todos los meses</option>
+            <option v-for="m in months" :key="m.key" :value="m.key">{{ m.label }}</option>
+          </select>
           <input v-model="search" type="text" placeholder="Buscar..." class="ql-input w-auto min-w-[180px] py-2" />
         </div>
       </div>
@@ -279,6 +373,7 @@ function userName(id: string | null) {
               <th>Fecha</th>
               <th>Concepto</th>
               <th>Categoría</th>
+              <th>Tercero</th>
               <th>Método</th>
               <th>Referencia</th>
               <th class="text-right">Monto</th>
@@ -304,6 +399,7 @@ function userName(id: string | null) {
                 </div>
               </td>
               <td class="text-[#626f86]">{{ tx.category }}</td>
+              <td class="text-[#44546f]">{{ payeeName(tx) || '—' }}</td>
               <td class="text-[#626f86]">{{ PAYMENT_METHOD_LABELS[tx.paymentMethod] }}</td>
               <td class="font-mono text-xs text-[#626f86]">{{ tx.reference || '—' }}</td>
               <td class="text-right font-semibold text-[#172b4d]">
@@ -359,6 +455,26 @@ function userName(id: string | null) {
               <select v-model="txForm.paymentMethod" class="project-create-modal__input">
                 <option v-for="(label, key) in PAYMENT_METHOD_LABELS" :key="key" :value="key">{{ label }}</option>
               </select>
+            </div>
+            <div class="app-window-form-span-full">
+              <label class="project-create-modal__label">
+                {{ txType === 'income' ? 'Recibido de (cliente que abona)' : isPayroll ? 'Pagado a (persona del equipo)' : 'Pagado a (proveedor o persona)' }}
+              </label>
+              <div class="grid gap-2 sm:grid-cols-2">
+                <SearchSelect
+                  v-model="txForm.payeeUserId"
+                  :options="teamOptions"
+                  placeholder="Alguien del equipo…"
+                  empty-label="No es del equipo"
+                  search-placeholder="Buscar persona…"
+                />
+                <input
+                  v-if="!txForm.payeeUserId"
+                  v-model="txForm.payee"
+                  class="project-create-modal__input"
+                  :placeholder="txType === 'income' ? 'Ej. Imporexcol SAS' : 'Ej. Proveedor, contratista…'"
+                />
+              </div>
             </div>
             <div class="app-window-form-span-full">
               <label class="project-create-modal__label">Referencia / No. comprobante</label>

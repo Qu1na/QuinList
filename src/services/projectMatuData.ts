@@ -345,6 +345,8 @@ function toCost(row: Record<string, unknown>): ProjectCost {
     reference: (row.reference as string) ?? '',
     notes: (row.notes as string) ?? '',
     date: calDate(row.date) ?? String(row.date ?? ''),
+    payee: (row.payee as string) ?? '',
+    payeeUserId: (row.payee_user_id as string) ?? null,
     createdBy: (row.created_by as string) ?? null,
     createdAt: row.created_at as string,
   }
@@ -362,6 +364,8 @@ function costToDb(c: ProjectCost): Record<string, unknown> {
     reference: c.reference,
     notes: c.notes,
     date: c.date,
+    payee: c.payee ?? '',
+    payee_user_id: c.payeeUserId ?? null,
     created_by: c.createdBy,
     created_at: c.createdAt,
   }

@@ -574,3 +574,41 @@ export function subscribeBoardShareRealtime(
     }
   })
 }
+
+/**
+ * Da acceso a un tablero a varios usuarios (miembros de un proyecto).
+ * Idempotente: si ya son miembros, solo asegura estado "accepted".
+ */
+export async function grantBoardAccess(
+  boardId: string,
+  userIds: string[],
+  invitedBy: string,
+  role: BoardShareRole = 'member',
+): Promise<void> {
+  if (!isMatuConfigured() || !userIds.length) return
+  const db = getMatuClient()
+  const { data } = await db.from('board_members').select('id, user_id, status').eq('board_id', boardId)
+  const existing = new Map(
+    ((data as { id: string; user_id: string; status: string }[]) ?? []).map((r) => [r.user_id, r]),
+  )
+  for (const userId of new Set(userIds)) {
+    const row = existing.get(userId)
+    if (row) {
+      if (row.status !== 'accepted') {
+        await db.from('board_members').eq('id', row.id).update({ status: 'accepted' })
+      }
+      continue
+    }
+    const { error } = await db.from('board_members').insert({
+      id: generateId(),
+      board_id: boardId,
+      user_id: userId,
+      role,
+      invited_by: invitedBy,
+      status: 'accepted',
+    })
+    if (error && !/duplicate|unique|already exists/i.test(error.message)) {
+      console.warn('[boards] No se pudo dar acceso al tablero:', error.message)
+    }
+  }
+}

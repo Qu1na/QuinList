@@ -1230,6 +1230,60 @@ export const useProjectsStore = defineStore('projects', () => {
     await purgeMatuEntity('project_tasks', taskId)
   }
 
+  /** Tableros del proyecto: el principal (project.boardId) + los vinculados por project_id. */
+  function getProjectBoards(projectId: string) {
+    const quinlist = useQuinListStore()
+    const project = getProject(projectId)
+    return quinlist.boards
+      .filter((b) => b.projectId === projectId || b.id === project?.boardId)
+      .sort((a, b) => (a.id === project?.boardId ? -1 : b.id === project?.boardId ? 1 : 0))
+  }
+
+  /** Personas con acceso al proyecto (miembros del proyecto + del espacio). */
+  function projectAudience(projectId: string): string[] {
+    const quinlist = useQuinListStore()
+    const project = getProject(projectId)
+    const ids = new Set(getProjectMembers(projectId).map((m) => m.userId))
+    const ws = quinlist.workspaces.find((w) => w.id === project?.workspaceId)
+    for (const m of ws?.members ?? []) ids.add(m.userId)
+    return [...ids]
+  }
+
+  /** Da acceso a todos los tableros del proyecto a quienes tienen acceso al proyecto. */
+  async function syncProjectBoardAccess(projectId: string, onlyUserIds?: string[]) {
+    const auth = useAuthStore()
+    if (!auth.currentUserId || !isMatuConfigured()) return
+    const { grantBoardAccess } = await import('@/services/boardShare')
+    const users = onlyUserIds ?? projectAudience(projectId)
+    for (const board of getProjectBoards(projectId)) {
+      await grantBoardAccess(board.id, users, auth.currentUserId)
+    }
+  }
+
+  /**
+   * Crea un tablero dedicado al proyecto: "Proyecto — Tablero" (o "— Tablero 2"…),
+   * con listas por defecto y acceso para el equipo del proyecto.
+   */
+  async function createProjectBoard(projectId: string, name?: string) {
+    const quinlist = useQuinListStore()
+    const project = getProject(projectId)
+    if (!project) return null
+    const existing = getProjectBoards(projectId).length
+    const title = name?.trim() || `${project.name} — Tablero${existing ? ` ${existing + 1}` : ''}`
+    const board = await quinlist.createBoard(project.workspaceId, title, `Tablero del proyecto ${project.name}`, {
+      projectId,
+    })
+    if (!board) return null
+    for (const list of getDefaultBoardLists(board.id, generateId)) {
+      await quinlist.createList(board.id, list.title)
+    }
+    if (!project.boardId) await updateProject(project.id, { boardId: board.id })
+    void syncProjectBoardAccess(projectId).catch((err) =>
+      console.warn('[projects] acceso al tablero:', err),
+    )
+    return board
+  }
+
   async function openTaskInBoard(taskId: string) {
     const quinlist = useQuinListStore()
     const auth = useAuthStore()
@@ -1239,21 +1293,10 @@ export const useProjectsStore = defineStore('projects', () => {
     const project = getProject(task.projectId)
     let boardId = project?.boardId ?? task.boardId
 
+    // Antes se reutilizaba CUALQUIER tablero del espacio; ahora siempre uno del proyecto.
     if (!boardId && project) {
-      const existing = quinlist.boards.find((board) => board.workspaceId === project.workspaceId)
-      if (existing) {
-        boardId = existing.id
-        await updateProject(project.id, { boardId })
-      } else {
-        const board = await quinlist.createBoard(project.workspaceId, `${project.name} — Tablero`)
-        boardId = board?.id ?? null
-        if (boardId) {
-          for (const list of getDefaultBoardLists(boardId, generateId)) {
-            await quinlist.createList(boardId, list.title)
-          }
-          await updateProject(project.id, { boardId })
-        }
-      }
+      const board = await createProjectBoard(project.id)
+      boardId = board?.id ?? null
     }
 
     if (!boardId) return null
@@ -1285,6 +1328,8 @@ export const useProjectsStore = defineStore('projects', () => {
       reference?: string
       notes?: string
       date: string
+      payee?: string
+      payeeUserId?: string | null
     },
   ) {
     const auth = useAuthStore()
@@ -1299,6 +1344,8 @@ export const useProjectsStore = defineStore('projects', () => {
       reference: input.reference?.trim() ?? '',
       notes: input.notes?.trim() ?? '',
       date: input.date,
+      payee: input.payee?.trim() ?? '',
+      payeeUserId: input.payeeUserId ?? null,
       createdBy: auth.currentUserId,
       createdAt: nowInstantISO(),
     }
@@ -1459,6 +1506,8 @@ export const useProjectsStore = defineStore('projects', () => {
       entityId: userId,
     })
     await save()
+    // Quien entra al proyecto también puede abrir sus tableros.
+    void syncProjectBoardAccess(projectId, [userId]).catch(() => undefined)
     return member
   }
 
@@ -2248,6 +2297,9 @@ export const useProjectsStore = defineStore('projects', () => {
     reorderTasks,
     deleteTask,
     openTaskInBoard,
+    getProjectBoards,
+    createProjectBoard,
+    syncProjectBoardAccess,
     addTransaction,
     deleteTransaction,
     addCost,

@@ -33,9 +33,89 @@ export interface CategoryBreakdown {
 }
 
 export const TRANSACTION_CATEGORIES = {
-  income: ['Anticipo cliente', 'Facturación', 'Hito completado', 'Reembolso', 'Otros ingresos'],
-  expense: ['Personal', 'Herramientas', 'Servicios', 'Infraestructura', 'Marketing', 'Viajes', 'Otros gastos'],
+  income: ['Abono del cliente', 'Anticipo cliente', 'Facturación', 'Hito completado', 'Reembolso', 'Otros ingresos'],
+  expense: [
+    'Nómina',
+    'Honorarios / contratistas',
+    'Personal',
+    'Herramientas',
+    'Servicios',
+    'Infraestructura',
+    'Marketing',
+    'Viajes',
+    'Impuestos',
+    'Otros gastos',
+  ],
 } as const
+
+export interface MonthlyStatement {
+  key: string
+  label: string
+  income: number
+  expenses: number
+  net: number
+  /** Saldo acumulado al cierre del mes (presupuesto base + flujo). */
+  closing: number
+  count: number
+}
+
+/** Trazabilidad mes a mes desde el primer movimiento (más reciente primero). */
+export function monthlyStatement(project: Project, transactions: ProjectCost[]): MonthlyStatement[] {
+  const byMonth = new Map<string, MonthlyStatement>()
+  for (const tx of transactions) {
+    const key = (tx.date || '').slice(0, 7)
+    if (!/^\d{4}-\d{2}$/.test(key)) continue
+    let m = byMonth.get(key)
+    if (!m) {
+      const [y, mo] = key.split('-').map(Number)
+      const label = new Date(Date.UTC(y!, mo! - 1, 15)).toLocaleDateString('es-CO', {
+        month: 'long',
+        year: 'numeric',
+        timeZone: 'UTC',
+      })
+      m = { key, label: label.charAt(0).toUpperCase() + label.slice(1), income: 0, expenses: 0, net: 0, closing: 0, count: 0 }
+      byMonth.set(key, m)
+    }
+    if (tx.type === 'income') m.income += tx.amount
+    else m.expenses += tx.amount
+    m.count++
+  }
+  const ordered = [...byMonth.values()].sort((a, b) => a.key.localeCompare(b.key))
+  let running = project.budget
+  for (const m of ordered) {
+    m.net = m.income - m.expenses
+    running += m.net
+    m.closing = running
+  }
+  return ordered.reverse()
+}
+
+export interface PayeeTotal {
+  name: string
+  userId: string | null
+  paid: number
+  received: number
+  count: number
+}
+
+/** Cuánto se le pagó a cada persona/tercero (nómina, contratistas) y cuánto abonó cada cliente. */
+export function totalsByPayee(transactions: ProjectCost[]): PayeeTotal[] {
+  const map = new Map<string, PayeeTotal>()
+  for (const tx of transactions) {
+    const name = (tx.payee || '').trim()
+    if (!name && !tx.payeeUserId) continue
+    const key = tx.payeeUserId || name.toLowerCase()
+    let row = map.get(key)
+    if (!row) {
+      row = { name, userId: tx.payeeUserId ?? null, paid: 0, received: 0, count: 0 }
+      map.set(key, row)
+    }
+    if (tx.type === 'expense') row.paid += tx.amount
+    else row.received += tx.amount
+    row.count++
+  }
+  return [...map.values()].sort((a, b) => b.paid + b.received - (a.paid + a.received))
+}
 
 export const PAYMENT_METHOD_LABELS: Record<ProjectCost['paymentMethod'], string> = {
   transfer: 'Transferencia',

@@ -159,6 +159,8 @@ export interface Board {
   lists: List[]
   labels: Label[]
   createdAt: string
+  /** Proyecto al que pertenece el tablero (null = tablero independiente). */
+  projectId?: string | null
 }
 
 export interface BoardIntegration {

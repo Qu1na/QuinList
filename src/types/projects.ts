@@ -115,6 +115,10 @@ export interface ProjectCost {
   reference: string
   notes: string
   date: string
+  /** A quién se le pagó (egreso) o quién pagó (ingreso/abono). */
+  payee?: string
+  /** Si el tercero es alguien del equipo (p. ej. nómina). */
+  payeeUserId?: string | null
   createdBy: string | null
   createdAt: string
 }
@@ -153,6 +157,8 @@ export interface ProjectChatMessage {
   pending?: boolean
   editedAt?: string | null
   deletedAt?: string | null
+  /** null = #general */
+  channelId?: string | null
 }
 
 export interface ProjectRisk {

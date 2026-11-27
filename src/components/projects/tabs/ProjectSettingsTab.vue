@@ -5,6 +5,7 @@ import { Settings, AlertTriangle, HeartPulse } from '@lucide/vue'
 import { useProjectsStore } from '@/stores/projects'
 import { useUiStore } from '@/stores/ui'
 import ShareProjectPanel from '@/components/projects/shared/ShareProjectPanel.vue'
+import ProjectBoardsPanel from '@/components/projects/shared/ProjectBoardsPanel.vue'
 import { CURRENCIES, currencyLabel, formatMoney } from '@/utils/currency'
 import { useProjectHealthConfig } from '@/composables/useProjectHealthConfig'
 import { isProjectFinanceEnabled } from '@/utils/projectFinance'
@@ -69,6 +70,8 @@ async function deleteProject() {
       <h2 class="project-page-title">Configuración</h2>
       <p class="project-page-sub">Preferencias, compartir y parámetros del proyecto</p>
     </div>
+
+    <ProjectBoardsPanel :project-id="projectId" />
 
     <ShareProjectPanel :project-id="projectId" />
 

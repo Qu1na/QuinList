@@ -693,7 +693,12 @@ export const useQuinListStore = defineStore('quinlist', () => {
     }
   }
 
-  async function createBoard(workspaceId: string, title: string, description = '') {
+  async function createBoard(
+    workspaceId: string,
+    title: string,
+    description = '',
+    options?: { projectId?: string | null },
+  ) {
     const billing = useBillingStore()
     const allowed = await billing.allowCreate('board', workspaceId)
     if (!allowed) {
@@ -715,6 +720,7 @@ export const useQuinListStore = defineStore('quinlist', () => {
       labels: [],
       lists: [],
       createdAt: todayCalendarDate(),
+      projectId: options?.projectId ?? null,
     }
     boards.value.push(board)
     currentBoardId.value = boardId

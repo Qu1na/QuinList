@@ -63,6 +63,7 @@ interface DbBoard {
   integrations: string | Board['integrations']
   labels: string | Board['labels']
   created_at: string
+  project_id?: string | null
 }
 
 interface DbList {
@@ -192,6 +193,7 @@ function boardToDb(board: Board): Record<string, unknown> {
     integrations: toJsonb(board.integrations, []),
     labels: toJsonb(board.labels, []),
     created_at: board.createdAt,
+    project_id: board.projectId ?? null,
   }
 }
 
@@ -486,6 +488,7 @@ export async function loadUserData(userId: string): Promise<LoadedData> {
     labels: fromJsonb(b.labels, []),
     lists: listsByBoard.get(b.id) ?? [],
     createdAt: b.created_at,
+    projectId: (b as { project_id?: string | null }).project_id ?? null,
   }))
 
   const cards = cardRows.map(toCard)
@@ -550,6 +553,7 @@ export async function reloadListsAndCards(
     labels: fromJsonb(b.labels, []),
     lists: listsByBoard.get(b.id) ?? [],
     createdAt: b.created_at,
+    projectId: (b as { project_id?: string | null }).project_id ?? null,
   }))
 
   const cards = ((cardRows as DbCard[]) ?? []).map(toCard)

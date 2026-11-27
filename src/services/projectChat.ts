@@ -21,6 +21,7 @@ interface DbProjectChatMessage {
   edited_at?: string | null
   deleted_at?: string | null
   created_at: string
+  channel_id?: string | null
 }
 
 export type ProjectChatRealtimeEvent = 'INSERT' | 'UPDATE' | 'DELETE'
@@ -58,6 +59,7 @@ export function rowToProjectChatMessage(row: DbProjectChatMessage): ProjectChatM
     createdAt: row.created_at,
     attachment: parseAttachment(row.attachment),
     status: parseStatus(row.status),
+    channelId: row.channel_id ?? null,
     readBy: parseReadBy(row.read_by),
     editedAt: row.edited_at ?? null,
     deletedAt: row.deleted_at ?? null,
@@ -91,8 +93,8 @@ export async function loadProjectChatMessages(projectId: string): Promise<Projec
     .from('project_chat_messages')
     .select('*')
     .eq('project_id', projectId)
-    .order('created_at', { ascending: true })
-    .limit(200)
+    .order('created_at', { ascending: false })
+    .limit(500)
 
   if (error) {
     if (isMissingTableError(error.message)) {
@@ -102,7 +104,8 @@ export async function loadProjectChatMessages(projectId: string): Promise<Projec
     return []
   }
 
-  const messages = ((data as DbProjectChatMessage[]) ?? []).map(rowToProjectChatMessage)
+  // Los 500 más recientes (de todos los canales), en orden cronológico.
+  const messages = ((data as DbProjectChatMessage[]) ?? []).map(rowToProjectChatMessage).reverse()
   await Promise.all([...new Set(messages.map((m) => m.userId))].map(ensureUserProfile))
   return messages
 }
@@ -113,6 +116,7 @@ export async function sendProjectChatMessage(
   text: string,
   mentionIds: string[] = [],
   file?: File | null,
+  channelId: string | null = null,
 ): Promise<ProjectChatMessage> {
   if (!isMatuConfigured()) {
     throw new Error('El chat del proyecto requiere conexión a la base de datos')
@@ -139,6 +143,7 @@ export async function sendProjectChatMessage(
     attachment,
     status: 'delivered',
     readBy: [],
+    channelId,
   }
 
   const db = getMatuClient()
@@ -150,6 +155,7 @@ export async function sendProjectChatMessage(
     mention_ids: toJsonb(mentionIds, []),
     attachment: toJsonbOrNull(attachment),
     created_at: message.createdAt,
+    ...(channelId ? { channel_id: channelId } : {}),
   }
 
   let { error } = await db.from('project_chat_messages').insert({

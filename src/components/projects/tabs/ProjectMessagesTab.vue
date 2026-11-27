@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { storeToRefs } from 'pinia'
-import { Hash, MessageSquare, ChevronDown } from '@lucide/vue'
+import { Hash, MessageSquare, ChevronDown, Lock, Plus, Settings2, Trash2 } from '@lucide/vue'
+import ProjectModal from '@/components/projects/shared/ProjectModal.vue'
+import UserAvatar from '@/components/projects/shared/UserAvatar.vue'
+import { useAssignableUsers } from '@/composables/useAssignableUsers'
+import { useUiStore } from '@/stores/ui'
+import type { ProjectChatChannel } from '@/services/projectChatChannels'
 import { useProjectChatStore } from '@/stores/projectChat'
 import { useProjectsStore } from '@/stores/projects'
 import { useAuthStore } from '@/stores/auth'
@@ -25,7 +30,72 @@ const {
   typingUserIds,
   presence,
   otherMemberIds,
+  visibleChannels,
+  activeChannel,
+  channelMessages,
+  canManageChannels,
 } = storeToRefs(chatStore)
+const ui = useUiStore()
+const people = useAssignableUsers(() => props.projectId)
+
+const channelName = computed(() => activeChannel.value?.name ?? 'general')
+
+// ── Crear / gestionar canales (solo administradores) ─────────────────────────
+const channelModal = ref<'create' | 'edit' | null>(null)
+const channelForm = ref({ name: '', description: '', isPrivate: false, memberIds: [] as string[] })
+const channelBusy = ref(false)
+const channelError = ref('')
+const editingChannel = ref<ProjectChatChannel | null>(null)
+
+function openCreateChannel() {
+  channelForm.value = { name: '', description: '', isPrivate: false, memberIds: [] }
+  channelError.value = ''
+  editingChannel.value = null
+  channelModal.value = 'create'
+}
+
+function openEditChannel(c: ProjectChatChannel) {
+  channelForm.value = { name: c.name, description: c.description, isPrivate: c.isPrivate, memberIds: [...c.memberIds] }
+  channelError.value = ''
+  editingChannel.value = c
+  channelModal.value = 'edit'
+}
+
+function toggleChannelMember(id: string) {
+  const list = channelForm.value.memberIds
+  channelForm.value.memberIds = list.includes(id) ? list.filter((x) => x !== id) : [...list, id]
+}
+
+async function saveChannel() {
+  channelBusy.value = true
+  channelError.value = ''
+  try {
+    if (channelModal.value === 'create') {
+      await chatStore.createChannel(channelForm.value)
+    } else if (editingChannel.value) {
+      await chatStore.updateChannel(editingChannel.value.id, channelForm.value)
+    }
+    channelModal.value = null
+  } catch (err) {
+    channelError.value = err instanceof Error ? err.message : 'No se pudo guardar el canal'
+  } finally {
+    channelBusy.value = false
+  }
+}
+
+async function deleteChannel() {
+  const c = editingChannel.value
+  if (!c) return
+  const ok = await ui.confirm({
+    title: 'Eliminar canal',
+    message: `¿Eliminar #${c.name}? Sus mensajes dejarán de verse.`,
+    confirmText: 'Eliminar',
+    variant: 'danger',
+  })
+  if (!ok) return
+  await chatStore.removeChannel(c.id)
+  channelModal.value = null
+}
 const projectsStore = useProjectsStore()
 const auth = useAuthStore()
 
@@ -41,7 +111,7 @@ const memberIds = computed(() =>
 const candidates = computed(() => buildProjectMentionCandidates(props.projectId))
 
 const chatMessages = computed(() =>
-  messages.value.map((m) => ({
+  channelMessages.value.map((m) => ({
     id: m.id,
     userId: m.userId,
     text: m.text,
@@ -121,8 +191,8 @@ function onDraftInput() {
       ref="workspaceRef"
       class="project-messages__workspace"
       :workspace-title="projectName"
-      channel-name="general"
-      :member-count="memberIds.length"
+      :channel-name="channelName"
+      :member-count="activeChannel?.isPrivate ? activeChannel.memberIds.length : memberIds.length"
       :project-id="projectId"
     >
       <template #header-subtitle>
@@ -130,9 +200,41 @@ function onDraftInput() {
       </template>
 
       <template #channels>
-        <button type="button" class="ql-channel ql-channel--active">
+        <button
+          type="button"
+          class="ql-channel"
+          :class="{ 'ql-channel--active': !activeChannel }"
+          @click="chatStore.setActiveChannel(null)"
+        >
           <Hash :size="15" class="opacity-80" />
-          <span>general</span>
+          <span class="flex-1 truncate text-left">general</span>
+          <span v-if="activeChannel && chatStore.unreadFor(null)" class="chat-unread">{{ chatStore.unreadFor(null) }}</span>
+        </button>
+        <div v-for="c in visibleChannels" :key="c.id" class="chat-channel-row">
+          <button
+            type="button"
+            class="ql-channel flex-1"
+            :class="{ 'ql-channel--active': activeChannel?.id === c.id }"
+            @click="chatStore.setActiveChannel(c.id)"
+          >
+            <Lock v-if="c.isPrivate" :size="14" class="opacity-80" />
+            <Hash v-else :size="15" class="opacity-80" />
+            <span class="flex-1 truncate text-left">{{ c.name }}</span>
+            <span v-if="activeChannel?.id !== c.id && chatStore.unreadFor(c.id)" class="chat-unread">{{ chatStore.unreadFor(c.id) }}</span>
+          </button>
+          <button
+            v-if="canManageChannels"
+            type="button"
+            class="chat-channel-gear"
+            :aria-label="`Gestionar #${c.name}`"
+            @click="openEditChannel(c)"
+          >
+            <Settings2 :size="13" />
+          </button>
+        </div>
+        <button v-if="canManageChannels" type="button" class="ql-channel chat-add-channel" @click="openCreateChannel">
+          <Plus :size="15" />
+          <span>Añadir canal</span>
         </button>
       </template>
 
@@ -148,7 +250,8 @@ function onDraftInput() {
               <span class="project-messages__empty-icon">
                 <MessageSquare :size="28" />
               </span>
-              <h3>¡Bienvenido a <span>#general</span>!</h3>
+              <h3>¡Bienvenido a <span>#{{ channelName }}</span>!</h3>
+              <p v-if="activeChannel?.description">{{ activeChannel.description }}</p>
               <p>
                 Chat del equipo en tiempo real. Tus mensajes a la derecha, los del equipo a la izquierda.
                 Adjunta archivos con vista previa estilo WhatsApp.
@@ -177,7 +280,7 @@ function onDraftInput() {
           v-model="draft"
           :pending-file="pendingFile"
           :candidates="candidates"
-          channel-name="general"
+          :channel-name="channelName"
           :sending="sending"
           @update:pending-file="onPendingFile"
           @update:model-value="onDraftInput"
@@ -185,10 +288,111 @@ function onDraftInput() {
         />
       </template>
     </SlackChatWorkspace>
+
+    <ProjectModal
+      v-if="channelModal"
+      :title="channelModal === 'create' ? 'Nuevo canal' : `#${editingChannel?.name}`"
+      :subtitle="channelModal === 'create' ? 'Organiza las conversaciones por tema o equipo' : 'Nombre, privacidad y miembros'"
+      size="lg"
+      @close="channelModal = null"
+    >
+      <div class="space-y-4">
+        <div>
+          <label class="project-create-modal__label">Nombre</label>
+          <div class="relative">
+            <Hash :size="15" class="absolute left-3 top-1/2 -translate-y-1/2 text-[#8590a2]" />
+            <input v-model="channelForm.name" class="ql-input !pl-8" maxlength="40" placeholder="desarrollo" />
+          </div>
+        </div>
+        <div>
+          <label class="project-create-modal__label">Descripción</label>
+          <input v-model="channelForm.description" class="ql-input" maxlength="160" placeholder="¿De qué se habla aquí?" />
+        </div>
+        <label class="flex items-center justify-between gap-3 rounded-xl border border-[#ebecf0] bg-[#fafbfc] px-4 py-3 text-sm">
+          <span>
+            <span class="flex items-center gap-1.5 font-semibold text-[#172b4d]"><Lock :size="14" /> Canal privado</span>
+            <span class="block text-xs text-[#626f86]">Solo lo ven las personas que elijas (y los administradores).</span>
+          </span>
+          <input v-model="channelForm.isPrivate" type="checkbox" class="h-5 w-5" />
+        </label>
+        <div v-if="channelForm.isPrivate">
+          <label class="project-create-modal__label">Miembros ({{ channelForm.memberIds.length }})</label>
+          <div class="max-h-56 overflow-y-auto rounded-xl border border-[#ebecf0] p-1">
+            <button
+              v-for="u in people"
+              :key="u.id"
+              type="button"
+              class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-[#f7f8f9]"
+              @click="toggleChannelMember(u.id)"
+            >
+              <input type="checkbox" :checked="channelForm.memberIds.includes(u.id)" class="pointer-events-none" />
+              <UserAvatar :user-id="u.id" size="sm" />
+              <span class="min-w-0 flex-1 truncate">{{ u.name }}</span>
+              <span class="truncate text-xs text-[#8590a2]">{{ u.email }}</span>
+            </button>
+          </div>
+        </div>
+        <p v-if="channelError" class="text-sm text-red-600">{{ channelError }}</p>
+      </div>
+      <template #footer>
+        <button
+          v-if="channelModal === 'edit'"
+          type="button"
+          class="btn-brand-ghost mr-auto text-red-600 hover:bg-red-50"
+          @click="deleteChannel"
+        >
+          <Trash2 :size="15" /> Eliminar
+        </button>
+        <button type="button" class="btn-brand-ghost" @click="channelModal = null">Cancelar</button>
+        <button type="button" class="btn-brand" :disabled="channelBusy || !channelForm.name.trim()" @click="saveChannel">
+          {{ channelModal === 'create' ? 'Crear canal' : 'Guardar' }}
+        </button>
+      </template>
+    </ProjectModal>
   </div>
 </template>
 
 <style scoped>
+.chat-channel-row {
+  display: flex;
+  align-items: center;
+}
+
+.chat-channel-gear {
+  display: grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  flex: none;
+  border: 0;
+  border-radius: 0.4rem;
+  background: transparent;
+  color: inherit;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.chat-channel-row:hover .chat-channel-gear,
+.chat-channel-gear:focus-visible {
+  opacity: 0.75;
+}
+
+.chat-unread {
+  min-width: 1.15rem;
+  border-radius: 999px;
+  background: #e2483d;
+  padding: 0 0.35rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1.15rem;
+  text-align: center;
+  color: #fff;
+}
+
+.chat-add-channel {
+  opacity: 0.75;
+}
+
 .project-messages {
   display: flex;
   min-height: 0;
