@@ -40,6 +40,7 @@ const createOpen = ref(false)
 const newTitle = ref('')
 const newPriority = ref<DevPriority>('medium')
 const newApplicationId = ref('')
+const newProjectId = ref('')
 const contextMenu = ref<{ x: number; y: number } | null>(null)
 
 const nav = [
@@ -90,6 +91,7 @@ async function createIssue() {
     priority: newPriority.value,
     status: 'todo',
     applicationId: newApplicationId.value || dev.activeApplicationId,
+    projectId: newProjectId.value || null,
   })
   if (!issue) return
   newTitle.value = ''
@@ -99,6 +101,7 @@ async function createIssue() {
 
 function openCreate() {
   newApplicationId.value = dev.activeApplicationId ?? ''
+  newProjectId.value = ''
   createOpen.value = true
 }
 
@@ -233,6 +236,10 @@ async function onContextMenuSelect(id: string) {
         <select v-model="newApplicationId" class="mt-3 w-full rounded-lg border border-[#091e4229] px-3 py-2 text-sm">
           <option value="">Sin aplicación</option>
           <option v-for="application in dev.applications" :key="application.id" :value="application.id">{{ application.name }}</option>
+        </select>
+        <select v-model="newProjectId" class="mt-3 w-full rounded-lg border border-[#091e4229] px-3 py-2 text-sm">
+          <option value="">Sin proyecto</option>
+          <option v-for="project in dev.projects" :key="project.id" :value="project.id">{{ project.name }}</option>
         </select>
         <div class="mt-4 flex justify-end gap-2">
           <button type="button" class="px-3 py-1.5 text-sm" @click="createOpen = false">Cancelar</button>

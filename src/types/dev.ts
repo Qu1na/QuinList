@@ -60,6 +60,7 @@ export interface DevProject {
   name: string
   description: string
   status: DevProjectStatus
+  applicationId: string | null
   createdBy: string | null
   createdAt: string
   updatedAt: string

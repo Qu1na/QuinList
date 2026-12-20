@@ -1,5 +1,6 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { getServerDb, userFromAccessToken } from './matu.mjs'
+import { sendMail } from './mail.mjs'
 
 const KEY_RE = /\b([A-Z][A-Z0-9]{1,9}-\d+)\b/g
 
@@ -33,6 +34,36 @@ async function memberWorkspaceIds(userId) {
   const { data, error } = await db.from('workspace_members').select('workspace_id').eq('user_id', userId)
   if (error) throw new Error(error.message)
   return new Set((data || []).map((row) => row.workspace_id))
+}
+
+async function memberRole(workspaceId, userId) {
+  const db = getServerDb()
+  const { data } = await db.from('workspace_members').select('role').eq('workspace_id', workspaceId).eq('user_id', userId).maybeSingle()
+  return String(data?.role || '')
+}
+
+function canAcceptReview(role) {
+  return role === 'owner' || role === 'admin'
+}
+
+async function adminEmails(workspaceId) {
+  const db = getServerDb()
+  const { data: members } = await db.from('workspace_members').select('user_id, role').eq('workspace_id', workspaceId)
+  const ids = (members || []).filter((row) => canAcceptReview(String(row.role || ''))).map((row) => row.user_id)
+  const emails = []
+  for (const id of ids) {
+    const { data } = await db.from('profiles').select('email').eq('id', id).maybeSingle()
+    if (data?.email) emails.push(String(data.email))
+  }
+  return emails
+}
+
+async function notifyAdmins(workspaceId, subject, text) {
+  try {
+    return await sendMail({ to: await adminEmails(workspaceId), subject, text })
+  } catch (error) {
+    return { sent: false, reason: error instanceof Error ? error.message : 'No se pudo enviar el correo.' }
+  }
 }
 
 async function requireSession(req, res) {
@@ -563,6 +594,13 @@ export function registerDevWebhook(app, express) {
           },
           status,
         )
+        if (!merged && payload.action !== 'closed') {
+          await notifyAdmins(
+            workspaceId,
+            `Pull request para revisar: ${pr.title}`,
+            `Hay un pull request esperando aceptación.\n\n${pr.title}\n${pr.html_url}\n\nÁbrelo en QuinList, en Bandeja, y acéptalo si el cambio está bien.`,
+          )
+        }
       }
 
       if (event === 'check_suite' && payload.check_suite?.conclusion === 'failure') {
@@ -1128,6 +1166,54 @@ export function registerDevRoutes(app) {
     }
   })
 
+  app.post('/api/dev/review/notify', async (req, res) => {
+    const user = await requireSession(req, res)
+    if (!user) return
+    const workspaceId = String(req.body?.workspaceId || '')
+    const identifier = String(req.body?.identifier || '').toUpperCase()
+    const kind = String(req.body?.kind || 'requested')
+    try {
+      const allowed = await memberWorkspaceIds(user.id)
+      if (!workspaceId || !allowed.has(workspaceId)) return res.status(403).json({ error: 'No perteneces a este espacio.' })
+      const origin = (process.env.APP_PUBLIC_URL || '').replace(/\/$/, '') || publicOrigin(req)
+      const link = `${origin}/app/dev/issues/${identifier}`
+      const mailed = kind === 'accepted'
+        ? await notifyAdmins(workspaceId, `${identifier} fue aceptado`, `${user.name || 'Un administrador'} aceptó ${identifier}.\n${link}`)
+        : await notifyAdmins(workspaceId, `${identifier} pide revisión`, `${user.name || 'Alguien'} pidió revisión de ${identifier}.\nEntra a QuinList y acéptalo si el trabajo está bien.\n${link}`)
+      return res.json({ ok: true, mailed: mailed.sent, message: mailed.sent ? 'Correo enviado al administrador.' : mailed.reason })
+    } catch (error) {
+      return res.status(500).json({ error: error instanceof Error ? error.message : 'No se pudo avisar la revisión.' })
+    }
+  })
+
+  app.post('/api/dev/review/merge', async (req, res) => {
+    const user = await requireSession(req, res)
+    if (!user) return
+    const workspaceId = String(req.body?.workspaceId || '')
+    const url = String(req.body?.url || '')
+    try {
+      const allowed = await memberWorkspaceIds(user.id)
+      if (!workspaceId || !allowed.has(workspaceId)) return res.status(403).json({ error: 'No perteneces a este espacio.' })
+      const role = await memberRole(workspaceId, user.id)
+      if (!canAcceptReview(role)) return res.status(403).json({ error: 'Solo el administrador puede aceptar un pull request.' })
+      const match = url.match(/github\.com\/([^/]+\/[^/]+)\/pull\/(\d+)/)
+      if (!match) return res.status(400).json({ error: 'Ese enlace no es un pull request de GitHub.' })
+      const db = getServerDb()
+      const { data: connection } = await db.from('dev_github_connections').select('token, repo').eq('workspace_id', workspaceId).eq('repo', match[1]).maybeSingle()
+      const fallback = connection || (await db.from('dev_github_connections').select('token, repo').eq('workspace_id', workspaceId).limit(1)).data?.[0]
+      if (!fallback?.token) return res.status(400).json({ error: 'Conecta GitHub para fusionar el pull request desde QuinList.' })
+      const merged = await githubFetch(fallback.token, `/repos/${match[1]}/pulls/${match[2]}/merge`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ merge_method: 'squash' }),
+      })
+      if (!merged.res.ok) return res.status(400).json({ error: merged.json?.message || 'GitHub no pudo fusionar el pull request.' })
+      return res.json({ ok: true, message: 'Pull request fusionado.' })
+    } catch (error) {
+      return res.status(500).json({ error: error instanceof Error ? error.message : 'No se pudo aceptar el pull request.' })
+    }
+  })
+
   app.get('/api/dev/health', (_req, res) => {
     res.json({ ok: true, githubOauth: githubOauthReady(), slackOauth: slackOauthReady() })
   })
@@ -1199,8 +1285,27 @@ function mcpTools() {
           priority: { type: 'string' },
           status: { type: 'string' },
           applicationId: { type: 'string' },
+          projectId: { type: 'string' },
         },
         required: ['title'],
+      },
+    },
+    {
+      name: 'list_projects',
+      description: 'Lista los proyectos del espacio. Un proyecto se puede crear a mano, sin repositorio.',
+      inputSchema: { type: 'object', properties: {} },
+    },
+    {
+      name: 'create_project',
+      description: 'Crea un proyecto manual. No necesita repositorio de GitHub.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          name: { type: 'string' },
+          description: { type: 'string' },
+          applicationId: { type: 'string' },
+        },
+        required: ['name'],
       },
     },
     {
@@ -1279,6 +1384,35 @@ async function callTool(workspaceId, name, args) {
   if (name === 'create_issue') {
     const issue = await createIssue(workspaceId, args, 'api')
     return { content: [{ type: 'text', text: `Creado ${issue.identifier}: ${issue.title}` }] }
+  }
+  if (name === 'list_projects') {
+    const db = getServerDb()
+    const { data, error } = await db.from('dev_projects').select('id, name, description, status, application_id').eq('workspace_id', workspaceId)
+    if (error) throw new Error(error.message)
+    return { content: [{ type: 'text', text: JSON.stringify(data || [], null, 2) }] }
+  }
+  if (name === 'create_project') {
+    const team = await loadTeam(workspaceId)
+    if (!team) throw new Error('Este espacio todavía no tiene equipo de desarrollo.')
+    const title = String(args.name || '').trim()
+    if (!title) throw new Error('El proyecto necesita un nombre.')
+    const stamp = nowIso()
+    const project = {
+      id: newId(),
+      team_id: team.id,
+      workspace_id: workspaceId,
+      name: title,
+      description: String(args.description || ''),
+      status: 'active',
+      application_id: args.applicationId || null,
+      created_by: null,
+      created_at: stamp,
+      updated_at: stamp,
+    }
+    const db = getServerDb()
+    const { error } = await db.from('dev_projects').insert(project)
+    if (error) throw new Error(error.message)
+    return { content: [{ type: 'text', text: `Proyecto creado: ${project.name}` }] }
   }
   if (name === 'update_issue') {
     const issue = await updateIssue(workspaceId, args.identifier, args, 'api')

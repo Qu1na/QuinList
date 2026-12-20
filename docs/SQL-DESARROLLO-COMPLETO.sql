@@ -1,6 +1,7 @@
 -- QuinList — SQL completo de la vista de desarrollo
--- Ejecuta ESTE archivo una sola vez en la consola SQL de MatuDB.
+-- Ejecuta ESTE archivo en la consola SQL de MatuDB.
 -- Es idempotente: se puede volver a correr sin borrar datos.
+-- Lo nuevo de proyectos queda en application_id. Volver a correrlo agrega esa columna si falta.
 -- No incluye realtime. El realtime se activa después, con el SCHEMA y el PROJECT_ID reales.
 --
 -- Qué deja listo:
@@ -71,6 +72,7 @@ CREATE TABLE IF NOT EXISTS dev_projects (
   name TEXT NOT NULL,
   description TEXT DEFAULT '',
   status TEXT NOT NULL DEFAULT 'planned',
+  application_id TEXT REFERENCES dev_applications(id) ON DELETE SET NULL,
   created_by TEXT REFERENCES profiles(id),
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW()
@@ -112,6 +114,8 @@ CREATE TABLE IF NOT EXISTS dev_issues (
 );
 
 ALTER TABLE dev_issues ADD COLUMN IF NOT EXISTS application_id TEXT REFERENCES dev_applications(id) ON DELETE SET NULL;
+
+ALTER TABLE dev_projects ADD COLUMN IF NOT EXISTS application_id TEXT REFERENCES dev_applications(id) ON DELETE SET NULL;
 
 CREATE TABLE IF NOT EXISTS dev_issue_comments (
   id TEXT PRIMARY KEY,

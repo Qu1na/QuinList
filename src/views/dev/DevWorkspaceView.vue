@@ -9,6 +9,7 @@ import DevAgentsPanel from '@/components/dev/DevAgentsPanel.vue'
 import DevNotesPanel from '@/components/dev/DevNotesPanel.vue'
 import DevAppsPanel from '@/components/dev/DevAppsPanel.vue'
 import DevAutomationsPanel from '@/components/dev/DevAutomationsPanel.vue'
+import DevProjectsPanel from '@/components/dev/DevProjectsPanel.vue'
 import { useDevStore } from '@/stores/dev'
 import { useAuthStore } from '@/stores/auth'
 import { useQuinListStore } from '@/stores/quinlist'
@@ -40,8 +41,8 @@ const relatedKey = ref('')
 const cycleName = ref('')
 const cycleStart = ref('')
 const cycleEnd = ref('')
-const projectName = ref('')
 const copied = ref(false)
+const reviewMessage = ref('')
 
 const members = computed(() => quinlist.currentWorkspace?.members ?? [])
 
@@ -126,6 +127,12 @@ async function submitLink() {
   linkUrl.value = ''
 }
 
+async function acceptCurrent() {
+  if (!current.value) return
+  const result = await dev.acceptReview(current.value.id)
+  reviewMessage.value = result.message
+}
+
 function projectIssues(projectId: string) {
   return dev.issues.filter((issue) => issue.projectId === projectId && issue.status !== 'canceled')
 }
@@ -202,6 +209,41 @@ async function copySummary() {
             >
               Añadir sub-issue
             </button>
+
+            <div class="mt-6 rounded-lg border border-[#d6e8f6] bg-[#eef6fc] px-3 py-3">
+              <p class="text-sm font-medium text-[#172b4d]">Revisión</p>
+              <p class="mt-1 text-xs text-[#5c616b]">
+                Cuando el trabajo esté listo, pide revisión. Si hay GitHub, abre el pull request con {{ current.identifier }} en el título. El administrador lo acepta o lo devuelve.
+              </p>
+              <p class="mt-2 font-mono text-xs text-[#172b4d]">{{ current.identifier.toLowerCase() }}-{{ current.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) }}</p>
+              <div class="mt-3 flex flex-wrap gap-2">
+                <button
+                  v-if="current.status !== 'in_review' && current.status !== 'done'"
+                  type="button"
+                  class="rounded-md bg-[#2d7eb8] px-3 py-1.5 text-sm font-medium text-white"
+                  @click="dev.requestReview(current.id)"
+                >
+                  Pedir revisión
+                </button>
+                <button
+                  v-if="current.status === 'in_review'"
+                  type="button"
+                  class="rounded-md bg-[#1f7a4d] px-3 py-1.5 text-sm font-medium text-white"
+                  @click="acceptCurrent"
+                >
+                  Aceptar
+                </button>
+                <button
+                  v-if="current.status === 'in_review'"
+                  type="button"
+                  class="rounded-md border border-[#091e4229] px-3 py-1.5 text-sm"
+                  @click="dev.returnReview(current.id)"
+                >
+                  Devolver
+                </button>
+              </div>
+              <p v-if="reviewMessage" class="mt-2 text-xs text-[#172b4d]">{{ reviewMessage }}</p>
+            </div>
 
             <h3 class="mt-6 text-sm font-semibold">GitHub</h3>
             <div v-for="link in issueLinks" :key="link.id" class="mt-2 rounded-lg bg-[#f4f5f7] px-3 py-2">
@@ -384,34 +426,7 @@ async function copySummary() {
         </article>
       </template>
 
-      <template v-else-if="section === 'projects'">
-        <h1 class="text-lg font-semibold">Proyectos de desarrollo</h1>
-        <form class="mt-4 flex gap-2" @submit.prevent="dev.createProject(projectName); projectName = ''">
-          <input v-model="projectName" class="rounded-md border border-[#091e4229] px-3 py-1.5 text-sm" placeholder="Nombre del proyecto" />
-          <button class="rounded-md bg-[#2d7eb8] px-3 py-1.5 text-sm text-white">Crear</button>
-        </form>
-        <article v-for="project in dev.projects" :key="project.id" class="mt-3 rounded-xl border border-[#091e4229] bg-white p-4">
-          <div class="flex flex-wrap items-center gap-2">
-            <h2 class="font-medium">{{ project.name }}</h2>
-            <span class="text-xs text-[#626f86]">{{ project.status }}</span>
-            <button
-              v-if="project.status !== 'completed' && projectReady(project.id)"
-              type="button"
-              class="ml-auto text-sm text-[#2d7eb8]"
-              @click="dev.setProjectStatus(project.id, 'completed')"
-            >
-              Marcar terminado
-            </button>
-          </div>
-          <p class="mt-1 text-sm text-[#5c616b]">{{ project.description }}</p>
-          <p class="mt-2 text-xs text-[#626f86]">
-            {{ projectDone(project.id) }}
-            /
-            {{ projectTotal(project.id) }}
-            issues · {{ projectPercent(project.id) }}%
-          </p>
-        </article>
-      </template>
+      <DevProjectsPanel v-else-if="section === 'projects'" />
 
       <template v-else>
         <h1 class="text-lg font-semibold">Resumen del equipo</h1>

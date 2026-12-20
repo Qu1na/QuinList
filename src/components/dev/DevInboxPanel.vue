@@ -99,7 +99,7 @@ const sections = computed(() => [
   {
     id: 'reviews',
     title: 'Pull requests y revisión',
-    hint: 'Issues en revisión o con un PR abierto enlazado.',
+    hint: 'El administrador abre el issue y pulsa Aceptar. Si hay un pull request de GitHub, QuinList lo fusiona.',
     issues: reviews.value,
   },
   {

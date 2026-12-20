@@ -584,10 +584,10 @@ export const useDevStore = defineStore('dev', () => {
     await runAutomations('checks_failed', issue)
   }
 
-  async function createProject(name: string, description = '') {
+  async function createProject(name: string, description = '', applicationId: string | null = null) {
     const current = team.value
     const workspaceId = useQuinListStore().currentWorkspaceId
-    if (!current || !workspaceId || !name.trim()) return
+    if (!current || !workspaceId || !name.trim()) return null
     const stamp = nowIso()
     const project: DevProject = {
       id: generateId(),
@@ -596,12 +596,59 @@ export const useDevStore = defineStore('dev', () => {
       name: name.trim(),
       description: description.trim(),
       status: 'active',
+      applicationId,
       createdBy: useAuthStore().currentUserId,
       createdAt: stamp,
       updatedAt: stamp,
     }
     projects.value = [project, ...projects.value]
     await write('dev_projects', project.id, projectRow(project))
+    return project
+  }
+
+  async function requestReview(issueId: string) {
+    const issue = issues.value.find((item) => item.id === issueId)
+    if (!issue || issue.status === 'done' || issue.status === 'canceled') return
+    await setStatus(issueId, 'in_review')
+    const branch = `${issue.identifier.toLowerCase()}-${issue.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40)}`
+    await addComment(issueId, `Pedí revisión. Si hay repositorio, abre el pull request desde la rama ${branch} y pon ${issue.identifier} en el título.`)
+    try {
+      const { notifyReview } = await import('@/services/devReview')
+      await notifyReview(issue.workspaceId, issue.identifier, 'requested')
+    } catch {
+      /* el aviso por correo sale cuando el servidor tiene correo configurado */
+    }
+  }
+
+  async function acceptReview(issueId: string) {
+    const issue = issues.value.find((item) => item.id === issueId)
+    if (!issue) return { ok: false, message: 'No encontré el issue.' }
+    const pr = links.value.find((link) => link.issueId === issueId && link.kind === 'pull_request' && link.state !== 'merged' && link.state !== 'closed')
+    if (pr) {
+      try {
+        const { mergePullRequest } = await import('@/services/devReview')
+        const merged = await mergePullRequest(issue.workspaceId, pr.url)
+        if (!merged.ok) return merged
+        await markLinkMerged(pr.id)
+      } catch (error) {
+        return { ok: false, message: error instanceof Error ? error.message : 'No se pudo aceptar el pull request.' }
+      }
+    }
+    await setStatus(issueId, 'done')
+    try {
+      const { notifyReview } = await import('@/services/devReview')
+      await notifyReview(issue.workspaceId, issue.identifier, 'accepted')
+    } catch {
+      /* el correo es adicional al cambio de estado */
+    }
+    return { ok: true, message: pr ? `${issue.identifier} quedó aceptado y el pull request se fusionó.` : `${issue.identifier} quedó aceptado.` }
+  }
+
+  async function returnReview(issueId: string) {
+    const issue = issues.value.find((item) => item.id === issueId)
+    if (!issue) return
+    await setStatus(issueId, 'in_progress')
+    await addComment(issueId, 'La revisión volvió a En curso. Hay que ajustar el trabajo y pedir revisión otra vez.')
   }
 
   async function saveTeamSettings(patch: Partial<Pick<DevTeam, 'name' | 'key' | 'githubRepo' | 'slackWebhook'>>) {
@@ -687,6 +734,9 @@ export const useDevStore = defineStore('dev', () => {
     setCycleStatus,
     createProject,
     setProjectStatus,
+    requestReview,
+    acceptReview,
+    returnReview,
     createApplication,
     createNote,
     updateNote,
