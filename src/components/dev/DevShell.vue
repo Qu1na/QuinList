@@ -104,8 +104,6 @@ function openCreate() {
 }
 
 function onKey(e: KeyboardEvent) {
-  const target = e.target as HTMLElement | null
-  const typing = target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
     e.preventDefault()
     paletteOpen.value = !paletteOpen.value
@@ -115,12 +113,6 @@ function onKey(e: KeyboardEvent) {
   if (e.key === 'Escape') {
     paletteOpen.value = false
     createOpen.value = false
-    return
-  }
-  if (typing) return
-  if (e.key.toLowerCase() === 'c') {
-    e.preventDefault()
-    openCreate()
   }
 }
 

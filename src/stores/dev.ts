@@ -29,6 +29,7 @@ import type {
   DevState,
   DevTeam,
 } from '@/types/dev'
+import { DEV_STATUS_LABELS } from '@/types/dev'
 import {
   activityRow,
   applicationRow,
@@ -254,6 +255,25 @@ export const useDevStore = defineStore('dev', () => {
     }
   }
 
+  async function notifyTeam(text: string) {
+    const workspaceId = useQuinListStore().currentWorkspaceId
+    try {
+      const raw = localStorage.getItem('matudb_session')
+      const token = raw ? String((JSON.parse(raw) as { access_token?: string }).access_token || '') : ''
+      if (token && workspaceId) {
+        const res = await fetch('/api/dev/notify', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ workspaceId, text }),
+        })
+        if (res.ok) return
+      }
+    } catch {
+      /* si el servidor no responde, queda el aviso local de Slack */
+    }
+    await notifySlack(text)
+  }
+
   async function createIssue(input: {
     title: string
     description?: string
@@ -303,7 +323,8 @@ export const useDevStore = defineStore('dev', () => {
     await write('dev_teams', current.id, teamRow(current))
     await write('dev_issues', issue.id, issueRow(issue))
     await log(issue.id, 'created', `Creó ${issue.identifier}`)
-    void notifySlack(`Nuevo issue ${issue.identifier}: ${issue.title}`)
+    const appName = applications.value.find((item) => item.id === issue.applicationId)?.name
+    void notifyTeam(`El equipo creó ${issue.identifier}${appName ? ` en ${appName}` : ''}: ${issue.title}`)
     await runAutomations('issue_created', issue)
     return issue
   }
@@ -318,7 +339,7 @@ export const useDevStore = defineStore('dev', () => {
     await write('dev_issues', issue.id, issueRow(issue))
     if (note) await log(issue.id, 'updated', note)
     if (patch.status && patch.status !== previous) {
-      void notifySlack(`${issue.identifier} pasó a ${patch.status}: ${issue.title}`)
+      void notifyTeam(`${issue.identifier} pasó a ${DEV_STATUS_LABELS[patch.status]}: ${issue.title}`)
       if (patch.status === 'done') await runAutomations('issue_done', issue)
       if (patch.status === 'in_review') await runAutomations('pr_opened', issue)
     }
@@ -327,7 +348,7 @@ export const useDevStore = defineStore('dev', () => {
   async function setStatus(issueId: string, status: DevIssueStatus) {
     const issue = issues.value.find((item) => item.id === issueId)
     if (!issue || issue.status === status) return
-    await updateIssue(issueId, { status }, `Movió ${issue.identifier} a ${status}`)
+    await updateIssue(issueId, { status }, `Movió ${issue.identifier} a ${DEV_STATUS_LABELS[status]}`)
   }
 
   async function addComment(issueId: string, body: string, source: DevSource = 'user', authorName?: string) {
@@ -347,6 +368,8 @@ export const useDevStore = defineStore('dev', () => {
     comments.value = [...comments.value, comment]
     await write('dev_issue_comments', comment.id, commentRow(comment))
     await log(issueId, 'comment', `${comment.authorName} comentó`, comment.authorName)
+    const issue = issues.value.find((item) => item.id === issueId)
+    if (issue && source !== 'user') void notifyTeam(`${comment.authorName} comentó ${issue.identifier}: ${comment.body.slice(0, 180)}`)
   }
 
   async function addLink(issueId: string, input: { kind: DevLinkKind; title: string; url: string; repo?: string; ref?: string; state?: string }) {
@@ -452,7 +475,7 @@ export const useDevStore = defineStore('dev', () => {
         })
       }
       if (rule.actionKind === 'notify_slack') {
-        void notifySlack(`${rule.name}: ${issue.identifier} ${issue.title}`)
+        void notifyTeam(`${rule.name}: ${issue.identifier} ${issue.title}`)
       }
       if (rule.actionKind === 'move_review' && issue.status !== 'in_review' && issue.status !== 'done') {
         await updateIssue(issue.id, { status: 'in_review' }, `${rule.name} movió ${issue.identifier} a revisión`)

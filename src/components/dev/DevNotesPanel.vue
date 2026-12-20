@@ -61,14 +61,18 @@ async function save() {
 
 <template>
   <div>
-    <h1 class="text-xl font-semibold text-[#172b4d]">Bitácora</h1>
-    <p class="mt-1 text-sm text-[#626f86]">Notas del equipo, con el mismo tablero de notas de los proyectos. Los agentes también pueden escribir aquí.</p>
+    <div class="flex items-start gap-3">
+      <div class="min-w-0 flex-1">
+        <h1 class="text-xl font-semibold text-[#172b4d]">Bitácora</h1>
+        <p class="mt-1 text-sm text-[#626f86]">Notas del equipo, con el mismo tablero de notas de los proyectos. Los agentes también pueden escribir aquí.</p>
+      </div>
+      <button type="button" class="btn-brand shrink-0" @click="openCreate">
+        <Plus :size="16" />
+        Crear nota
+      </button>
+    </div>
 
     <div v-if="notes.length" class="notes-board mt-5">
-      <button type="button" class="notes-add-card" @click="openCreate">
-        <span class="notes-add-card__icon"><Plus :size="24" /></span>
-        <span class="notes-add-card__label">Nueva nota</span>
-      </button>
       <StickyNoteCard
         v-for="note in notes"
         :key="note.id"
@@ -82,11 +86,7 @@ async function save() {
     <div v-else class="notes-empty mt-8">
       <StickyNote :size="44" class="text-[#fbbf24]" />
       <h2 class="mt-3 text-lg font-semibold text-[#172b4d]">Aún no hay notas</h2>
-      <p class="mt-1 max-w-sm text-sm text-[#626f86]">Deja una idea, un acuerdo del ciclo o lo que un agente acaba de hacer.</p>
-      <button type="button" class="notes-add-card notes-add-card--solo" @click="openCreate">
-        <span class="notes-add-card__icon"><Plus :size="24" /></span>
-        <span class="notes-add-card__label">Crear primera nota</span>
-      </button>
+      <p class="mt-1 max-w-sm text-sm text-[#626f86]">Pulsa Crear nota para dejar una idea, un acuerdo del ciclo o lo que un agente acaba de hacer.</p>
     </div>
 
     <div v-if="showModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4" @click.self="showModal = false">
@@ -109,28 +109,5 @@ async function save() {
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   gap: 1.75rem 1.25rem;
 }
-.notes-add-card {
-  display: flex;
-  min-height: 200px;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.65rem;
-  border: 2px dashed rgba(45, 126, 184, 0.35);
-  border-radius: 4px;
-  background: rgba(238, 246, 252, 0.45);
-  color: #2d7eb8;
-}
-.notes-add-card__icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 3rem;
-  height: 3rem;
-  border-radius: 999px;
-  background: #fff;
-}
-.notes-add-card__label { font-size: 0.875rem; font-weight: 600; }
 .notes-empty { display: flex; flex-direction: column; align-items: center; text-align: center; }
-.notes-add-card--solo { margin-top: 1.5rem; width: min(100%, 240px); min-height: 160px; }
 </style>

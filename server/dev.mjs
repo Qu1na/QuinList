@@ -1,4 +1,4 @@
-import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
+import { createHash, createHmac, createPublicKey, randomBytes, timingSafeEqual, verify } from 'node:crypto'
 import { getServerDb, userFromAccessToken } from './matu.mjs'
 import { sendMail } from './mail.mjs'
 
@@ -128,6 +128,126 @@ function publicIssue(row) {
   }
 }
 
+function publicApplication(row) {
+  return {
+    id: row.id,
+    name: row.name,
+    description: row.description || '',
+    repo: row.repo || '',
+    color: row.color || '',
+  }
+}
+
+function openApiSpec(origin) {
+  const bearer = [{ bearerAuth: [] }]
+  const json = (schema) => ({ 'application/json': { schema } })
+  return {
+    openapi: '3.1.0',
+    info: {
+      title: 'QuinList para cualquier IA',
+      version: '1.0.0',
+      description: 'API para que ChatGPT, OpenCode u otra herramienta lea y actualice issues, aplicaciones, notas y tableros. Usa el acceso ql_ como Bearer.',
+    },
+    servers: [{ url: origin }],
+    security: bearer,
+    components: {
+      securitySchemes: {
+        bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'ql_' },
+      },
+    },
+    paths: {
+      '/api/dev/v1/summary': {
+        get: { operationId: 'workspaceSummary', summary: 'Resumen de avance, lo hecho y lo pendiente', responses: { 200: { description: 'Resumen', content: json({ type: 'object' }) } } },
+      },
+      '/api/dev/v1/applications': {
+        get: { operationId: 'listApplications', summary: 'Lista las aplicaciones. Si repo está vacío, es local.', responses: { 200: { description: 'Aplicaciones', content: json({ type: 'object' }) } } },
+      },
+      '/api/dev/v1/issues': {
+        get: {
+          operationId: 'listIssues',
+          summary: 'Lista los issues. Pasa applicationId de la aplicación que indicó el usuario.',
+          parameters: [{ name: 'applicationId', in: 'query', schema: { type: 'string' } }],
+          responses: { 200: { description: 'Issues', content: json({ type: 'object' }) } },
+        },
+        post: {
+          operationId: 'createIssue',
+          summary: 'Crea un issue en la aplicación indicada.',
+          requestBody: { required: true, content: json({ type: 'object', required: ['title'], properties: { title: { type: 'string' }, description: { type: 'string' }, priority: { type: 'string' }, status: { type: 'string' }, applicationId: { type: 'string' }, projectId: { type: 'string' } } }) },
+          responses: { 201: { description: 'Issue creado', content: json({ type: 'object' }) } },
+        },
+      },
+      '/api/dev/v1/issues/{identifier}': {
+        patch: {
+          operationId: 'updateIssue',
+          summary: 'Actualiza estado, título o descripción. Usa status done al terminar.',
+          parameters: [{ name: 'identifier', in: 'path', required: true, schema: { type: 'string' } }],
+          requestBody: { content: json({ type: 'object', properties: { status: { type: 'string' }, title: { type: 'string' }, description: { type: 'string' }, note: { type: 'string' } } }) },
+          responses: { 200: { description: 'Issue actualizado', content: json({ type: 'object' }) } },
+        },
+      },
+      '/api/dev/v1/issues/{identifier}/comments': {
+        post: {
+          operationId: 'commentIssue',
+          summary: 'Deja un comentario con lo que se hizo.',
+          parameters: [{ name: 'identifier', in: 'path', required: true, schema: { type: 'string' } }],
+          requestBody: { required: true, content: json({ type: 'object', required: ['body'], properties: { body: { type: 'string' } } }) },
+          responses: { 201: { description: 'Comentario guardado', content: json({ type: 'object' }) } },
+        },
+      },
+      '/api/dev/v1/projects': {
+        get: { operationId: 'listProjects', summary: 'Lista los proyectos del espacio.', responses: { 200: { description: 'Proyectos', content: json({ type: 'object' }) } } },
+        post: {
+          operationId: 'createProject',
+          summary: 'Crea un proyecto manual, sin repositorio.',
+          requestBody: { required: true, content: json({ type: 'object', required: ['name'], properties: { name: { type: 'string' }, description: { type: 'string' }, applicationId: { type: 'string' } } }) },
+          responses: { 201: { description: 'Proyecto creado', content: json({ type: 'object' }) } },
+        },
+      },
+      '/api/dev/v1/notes': {
+        get: {
+          operationId: 'listNotes',
+          summary: 'Lee la bitácora.',
+          parameters: [{ name: 'applicationId', in: 'query', schema: { type: 'string' } }],
+          responses: { 200: { description: 'Notas', content: json({ type: 'object' }) } },
+        },
+        post: {
+          operationId: 'createNote',
+          summary: 'Deja una nota en la bitácora.',
+          requestBody: { required: true, content: json({ type: 'object', required: ['title'], properties: { title: { type: 'string' }, content: { type: 'string' }, applicationId: { type: 'string' } } }) },
+          responses: { 201: { description: 'Nota guardada', content: json({ type: 'object' }) } },
+        },
+      },
+      '/api/dev/v1/boards': {
+        get: { operationId: 'listBoards', summary: 'Lista los tableros y sus listas.', responses: { 200: { description: 'Tableros', content: json({ type: 'object' }) } } },
+      },
+      '/api/dev/v1/boards/{boardId}/cards': {
+        get: {
+          operationId: 'listCards',
+          summary: 'Lista las tarjetas de un tablero.',
+          parameters: [{ name: 'boardId', in: 'path', required: true, schema: { type: 'string' } }],
+          responses: { 200: { description: 'Tarjetas', content: json({ type: 'object' }) } },
+        },
+        post: {
+          operationId: 'createCard',
+          summary: 'Crea una tarjeta en un tablero.',
+          parameters: [{ name: 'boardId', in: 'path', required: true, schema: { type: 'string' } }],
+          requestBody: { required: true, content: json({ type: 'object', required: ['title'], properties: { title: { type: 'string' }, description: { type: 'string' }, listTitle: { type: 'string' } } }) },
+          responses: { 201: { description: 'Tarjeta creada', content: json({ type: 'object' }) } },
+        },
+      },
+      '/api/dev/v1/cards/{cardId}': {
+        patch: {
+          operationId: 'updateCard',
+          summary: 'Actualiza una tarjeta o la marca como completada.',
+          parameters: [{ name: 'cardId', in: 'path', required: true, schema: { type: 'string' } }],
+          requestBody: { content: json({ type: 'object', properties: { title: { type: 'string' }, description: { type: 'string' }, completed: { type: 'boolean' } } }) },
+          responses: { 200: { description: 'Tarjeta actualizada', content: json({ type: 'object' }) } },
+        },
+      },
+    },
+  }
+}
+
 async function addActivity(issue, message, actorName) {
   const db = getServerDb()
   await db.from('dev_issue_activity').insert({
@@ -140,6 +260,37 @@ async function addActivity(issue, message, actorName) {
     message,
     created_at: nowIso(),
   })
+}
+
+const STATUS_LABELS = {
+  triage: 'Triage',
+  backlog: 'Backlog',
+  todo: 'Por hacer',
+  in_progress: 'En curso',
+  in_review: 'En revisión',
+  done: 'Hecho',
+  canceled: 'Cancelado',
+}
+
+async function applicationLabel(applicationId) {
+  if (!applicationId) return ''
+  try {
+    const db = getServerDb()
+    const { data } = await db.from('dev_applications').select('name').eq('id', applicationId).maybeSingle()
+    return data?.name || ''
+  } catch {
+    return ''
+  }
+}
+
+function actorLabel(source) {
+  if (source === 'cursor') return 'Cursor'
+  if (source === 'claude') return 'Claude'
+  if (source === 'api') return 'Un agente'
+  if (source === 'github') return 'GitHub'
+  if (source === 'app') return 'La aplicación'
+  if (source === 'automation') return 'Una automatización'
+  return 'El equipo'
 }
 
 async function notifySlack(workspaceId, text) {
@@ -244,7 +395,8 @@ async function createIssue(workspaceId, input, source) {
   if (error) throw new Error(error.message)
   await db.from('dev_teams').eq('id', team.id).update({ next_number: number + 1, updated_at: stamp })
   await addActivity(issue, `Creó ${issue.identifier}`, source)
-  await notifySlack(workspaceId, `Nuevo issue ${issue.identifier}: ${issue.title}`)
+  const appName = await applicationLabel(issue.application_id)
+  await notifySlack(workspaceId, `${actorLabel(source)} creó ${issue.identifier}${appName ? ` en ${appName}` : ''}: ${issue.title}`)
   await runAutomations(workspaceId, 'issue_created', issue)
   return issue
 }
@@ -269,7 +421,7 @@ async function updateIssue(workspaceId, identifier, patch, source) {
   const saved = await db.from('dev_issues').eq('id', data.id).update(update)
   if (saved.error) throw new Error(saved.error.message)
   await addActivity(data, patch.note || `Actualizó ${data.identifier}`, source)
-  if (patch.status) await notifySlack(workspaceId, `${data.identifier} pasó a ${patch.status}: ${data.title}`)
+  if (patch.status) await notifySlack(workspaceId, `${data.identifier} pasó a ${STATUS_LABELS[patch.status] || patch.status}: ${data.title}`)
   const savedIssue = { ...data, ...update }
   if (patch.status === 'done' && data.status !== 'done') await runAutomations(workspaceId, 'issue_done', savedIssue)
   if (patch.status === 'in_review' && data.status !== 'in_review') await runAutomations(workspaceId, 'pr_opened', savedIssue)
@@ -298,6 +450,9 @@ async function addComment(workspaceId, identifier, body, source) {
   if (!comment.body) throw new Error('El comentario está vacío.')
   const { error } = await db.from('dev_issue_comments').insert(comment)
   if (error) throw new Error(error.message)
+  if (source && source !== 'user') {
+    await notifySlack(workspaceId, `${actorLabel(source)} comentó ${data.identifier}: ${comment.body.slice(0, 180)}`)
+  }
   return comment
 }
 
@@ -539,7 +694,122 @@ async function applyGithubText(workspaceId, text, link, nextStatus) {
   return touched
 }
 
+function rawText(req) {
+  return Buffer.isBuffer(req.body) ? req.body.toString('utf8') : ''
+}
+
+function verifySlackRequest(req) {
+  const secret = process.env.SLACK_SIGNING_SECRET || ''
+  const timestamp = String(req.get('x-slack-request-timestamp') || '')
+  const signature = String(req.get('x-slack-signature') || '')
+  if (!secret || !timestamp || !signature) return false
+  if (Math.abs(Date.now() / 1000 - Number(timestamp)) > 60 * 5) return false
+  const digest = `v0=${createHmac('sha256', secret).update(`v0:${timestamp}:${rawText(req)}`).digest('hex')}`
+  const left = Buffer.from(digest)
+  const right = Buffer.from(signature)
+  return left.length === right.length && timingSafeEqual(left, right)
+}
+
+function discordKey() {
+  const hex = String(process.env.DISCORD_PUBLIC_KEY || '').trim()
+  if (!/^[0-9a-fA-F]{64}$/.test(hex)) return null
+  return createPublicKey({
+    key: Buffer.concat([Buffer.from('302a300506032b6570032100', 'hex'), Buffer.from(hex, 'hex')]),
+    format: 'der',
+    type: 'spki',
+  })
+}
+
+function verifyDiscordRequest(req) {
+  const key = discordKey()
+  const signature = String(req.get('x-signature-ed25519') || '')
+  const timestamp = String(req.get('x-signature-timestamp') || '')
+  if (!key || !signature || !timestamp || !Buffer.isBuffer(req.body)) return false
+  try {
+    return verify(null, Buffer.concat([Buffer.from(timestamp), req.body]), key, Buffer.from(signature, 'hex'))
+  } catch {
+    return false
+  }
+}
+
+async function workspaceFromMeta(provider, field, value) {
+  if (!value) return ''
+  const db = getServerDb()
+  const { data } = await db.from('dev_connections').select('workspace_id, meta').eq('provider', provider)
+  const row = (data || []).find((item) => String(item.meta?.[field] || '') === String(value))
+  return row?.workspace_id || ''
+}
+
+async function chatReply(workspaceId, text) {
+  const query = String(text || '').trim().toLowerCase()
+  const issues = await listIssues(workspaceId)
+  if (!query || query === 'ayuda' || query === 'help') return 'Puedes pedir: resumen, issues o aplicaciones.'
+  if (query.includes('resumen') || query.includes('avance')) return summaryOf(issues).text
+  if (query.includes('aplicacion') || query.includes('aplicación')) {
+    const db = getServerDb()
+    const { data } = await db.from('dev_applications').select('name, repo').eq('workspace_id', workspaceId)
+    const lines = (data || []).map((app) => `- ${app.name}${app.repo ? ` · ${app.repo}` : ' · local'}`)
+    return lines.join('\n') || 'Todavía no hay aplicaciones.'
+  }
+  if (query.includes('issue')) {
+    const open = issues.filter((issue) => issue.status !== 'done' && issue.status !== 'canceled').slice(0, 12)
+    return open.map((issue) => `- ${issue.identifier} ${issue.title} · ${STATUS_LABELS[issue.status] || issue.status}`).join('\n') || 'No hay issues abiertos.'
+  }
+  return 'No entendí. Pide resumen, issues o aplicaciones.'
+}
+
+export async function registerDiscordChatCommand(guildId) {
+  const token = process.env.DISCORD_BOT_TOKEN
+  const appId = process.env.DISCORD_CLIENT_ID
+  if (!token || !appId || !guildId) return
+  const headers = { Authorization: `Bot ${token}`, 'Content-Type': 'application/json' }
+  const existing = await fetch(`https://discord.com/api/v10/applications/${appId}/guilds/${guildId}/commands`, { headers })
+  const commands = existing.ok ? await existing.json() : []
+  if (Array.isArray(commands) && commands.some((command) => command.name === 'quinlist')) return
+  await fetch(`https://discord.com/api/v10/applications/${appId}/guilds/${guildId}/commands`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      name: 'quinlist',
+      description: 'Pregunta a QuinList por el resumen, los issues o las aplicaciones',
+      options: [{ name: 'pedido', description: 'resumen, issues o aplicaciones', type: 3, required: false }],
+    }),
+  })
+}
+
 export function registerDevWebhook(app, express) {
+  app.post('/api/dev/slack/commands', express.raw({ type: '*/*' }), async (req, res) => {
+    try {
+      const raw = rawText(req)
+      const json = raw.startsWith('{') ? JSON.parse(raw) : null
+      if (json?.type === 'url_verification') return res.json({ challenge: json.challenge })
+      if (!verifySlackRequest(req)) return res.status(401).json({ error: 'Slack no pudo firmar este pedido.' })
+      const params = new URLSearchParams(raw)
+      const teamId = json?.team_id || params.get('team_id') || ''
+      const workspaceId = await workspaceFromMeta('slack', 'teamId', teamId)
+      if (!workspaceId) return res.json({ response_type: 'ephemeral', text: 'Vuelve a conectar Slack en QuinList para que el chat sepa de qué espacio hablar.' })
+      const text = json?.event?.text || params.get('text') || ''
+      if (json?.event?.bot_id) return res.json({ ok: true })
+      return res.json({ response_type: 'ephemeral', text: await chatReply(workspaceId, text) })
+    } catch (error) {
+      return res.status(500).json({ error: error instanceof Error ? error.message : 'Error' })
+    }
+  })
+
+  app.post('/api/dev/discord/interactions', express.raw({ type: '*/*' }), async (req, res) => {
+    try {
+      if (!verifyDiscordRequest(req)) return res.status(401).json({ error: 'Discord no pudo firmar este pedido.' })
+      const payload = JSON.parse(rawText(req) || '{}')
+      if (payload.type === 1) return res.json({ type: 1 })
+      const workspaceId = await workspaceFromMeta('discord', 'guild', payload.guild_id)
+      if (!workspaceId) return res.json({ type: 4, data: { content: 'Vuelve a conectar Discord en QuinList para que el chat sepa de qué espacio hablar.' } })
+      const pedido = payload.data?.options?.find((item) => item.name === 'pedido')?.value || payload.data?.name || 'ayuda'
+      return res.json({ type: 4, data: { content: await chatReply(workspaceId, pedido) } })
+    } catch (error) {
+      return res.status(500).json({ error: error instanceof Error ? error.message : 'Error' })
+    }
+  })
+
   app.post('/api/dev/github/webhook/:workspaceId', express.raw({ type: 'application/json' }), async (req, res) => {
     try {
       const workspaceId = req.params.workspaceId
@@ -713,12 +983,18 @@ export function registerDevRoutes(app) {
     }
   })
 
+  app.get('/api/dev/openapi.json', (req, res) => {
+    res.json(openApiSpec(publicOrigin(req)))
+  })
+
   app.get('/api/dev/v1/issues', async (req, res) => {
     const agent = await requireAgent(req, res)
     if (!agent) return
     try {
       const issues = await listIssues(agent.workspace_id)
-      res.json({ issues: issues.map(publicIssue) })
+      const applicationId = String(req.query.applicationId || '')
+      const filtered = applicationId ? issues.filter((issue) => issue.application_id === applicationId) : issues
+      res.json({ issues: filtered.map(publicIssue) })
     } catch (error) {
       res.status(500).json({ error: error instanceof Error ? error.message : 'Error' })
     }
@@ -768,6 +1044,113 @@ export function registerDevRoutes(app) {
     }
   })
 
+  app.get('/api/dev/v1/applications', async (req, res) => {
+    const agent = await requireAgent(req, res)
+    if (!agent) return
+    try {
+      const db = getServerDb()
+      const { data, error } = await db.from('dev_applications').select('*').eq('workspace_id', agent.workspace_id)
+      if (error) throw new Error(error.message)
+      res.json({ applications: (data || []).map(publicApplication) })
+    } catch (error) {
+      res.status(500).json({ error: error instanceof Error ? error.message : 'Error' })
+    }
+  })
+
+  app.get('/api/dev/v1/projects', async (req, res) => {
+    const agent = await requireAgent(req, res)
+    if (!agent) return
+    try {
+      const db = getServerDb()
+      const { data, error } = await db.from('dev_projects').select('id, name, description, status, application_id').eq('workspace_id', agent.workspace_id)
+      if (error) throw new Error(error.message)
+      res.json({ projects: data || [] })
+    } catch (error) {
+      res.status(500).json({ error: error instanceof Error ? error.message : 'Error' })
+    }
+  })
+
+  app.post('/api/dev/v1/projects', async (req, res) => {
+    const agent = await requireAgent(req, res)
+    if (!agent) return
+    try {
+      const result = await callTool(agent.workspace_id, 'create_project', req.body || {})
+      res.status(201).json({ message: result.content?.[0]?.text || 'Proyecto creado.' })
+    } catch (error) {
+      res.status(400).json({ error: error instanceof Error ? error.message : 'Error' })
+    }
+  })
+
+  app.get('/api/dev/v1/notes', async (req, res) => {
+    const agent = await requireAgent(req, res)
+    if (!agent) return
+    try {
+      const db = getServerDb()
+      let query = db.from('dev_notes').select('id, title, content, application_id, source, created_at').eq('workspace_id', agent.workspace_id)
+      if (req.query.applicationId) query = query.eq('application_id', String(req.query.applicationId))
+      const { data, error } = await query
+      if (error) throw new Error(error.message)
+      res.json({ notes: data || [] })
+    } catch (error) {
+      res.status(500).json({ error: error instanceof Error ? error.message : 'Error' })
+    }
+  })
+
+  app.post('/api/dev/v1/notes', async (req, res) => {
+    const agent = await requireAgent(req, res)
+    if (!agent) return
+    try {
+      const result = await callTool(agent.workspace_id, 'create_note', req.body || {})
+      res.status(201).json({ message: result.content?.[0]?.text || 'Nota guardada.' })
+    } catch (error) {
+      res.status(400).json({ error: error instanceof Error ? error.message : 'Error' })
+    }
+  })
+
+  app.get('/api/dev/v1/boards', async (req, res) => {
+    const agent = await requireAgent(req, res)
+    if (!agent) return
+    try {
+      const result = await callTool(agent.workspace_id, 'list_boards', {})
+      res.json({ boards: JSON.parse(result.content?.[0]?.text || '[]') })
+    } catch (error) {
+      res.status(500).json({ error: error instanceof Error ? error.message : 'Error' })
+    }
+  })
+
+  app.get('/api/dev/v1/boards/:boardId/cards', async (req, res) => {
+    const agent = await requireAgent(req, res)
+    if (!agent) return
+    try {
+      const result = await callTool(agent.workspace_id, 'list_cards', { boardId: req.params.boardId })
+      res.json({ cards: JSON.parse(result.content?.[0]?.text || '[]') })
+    } catch (error) {
+      res.status(400).json({ error: error instanceof Error ? error.message : 'Error' })
+    }
+  })
+
+  app.post('/api/dev/v1/boards/:boardId/cards', async (req, res) => {
+    const agent = await requireAgent(req, res)
+    if (!agent) return
+    try {
+      const result = await callTool(agent.workspace_id, 'create_card', { ...(req.body || {}), boardId: req.params.boardId })
+      res.status(201).json({ message: result.content?.[0]?.text || 'Tarjeta creada.' })
+    } catch (error) {
+      res.status(400).json({ error: error instanceof Error ? error.message : 'Error' })
+    }
+  })
+
+  app.patch('/api/dev/v1/cards/:cardId', async (req, res) => {
+    const agent = await requireAgent(req, res)
+    if (!agent) return
+    try {
+      const result = await callTool(agent.workspace_id, 'update_card', { ...(req.body || {}), cardId: req.params.cardId })
+      res.json({ message: result.content?.[0]?.text || 'Tarjeta actualizada.' })
+    } catch (error) {
+      res.status(400).json({ error: error instanceof Error ? error.message : 'Error' })
+    }
+  })
+
   app.get('/api/dev/connections', async (req, res) => {
     const user = await requireSession(req, res)
     if (!user) return
@@ -802,6 +1185,12 @@ export function registerDevRoutes(app) {
           oauthReady: discordOauthReady(),
           connected: Boolean((await readExtraConnection(workspaceId, 'discord'))?.label),
           channel: (await readExtraConnection(workspaceId, 'discord'))?.label || '',
+        },
+        chat: {
+          slackReady: Boolean(process.env.SLACK_SIGNING_SECRET),
+          discordReady: Boolean(process.env.DISCORD_PUBLIC_KEY && process.env.DISCORD_BOT_TOKEN),
+          slackUrl: `${publicOrigin(req)}/api/dev/slack/commands`,
+          discordUrl: `${publicOrigin(req)}/api/dev/discord/interactions`,
         },
         callbackBase: publicOrigin(req),
       })
@@ -1001,6 +1390,14 @@ export function registerDevRoutes(app) {
       const patch = { slack_webhook: webhook, updated_at: nowIso() }
       const saved = await db.from('dev_teams').eq('id', team.id).update({ ...patch, slack_channel: channel })
       if (saved.error) await db.from('dev_teams').eq('id', team.id).update(patch)
+      await saveExtraConnection({
+        workspaceId: state.workspaceId,
+        provider: 'slack',
+        label: channel || 'Canal autorizado',
+        secret: '',
+        meta: { teamId: tokenJson.team?.id || '' },
+        userId: state.userId,
+      })
       return res.redirect(`${origin}/app/dev/connections?slack=connected`)
     } catch (error) {
       return fail(error instanceof Error ? error.message : 'No se pudo completar Slack.')
@@ -1172,6 +1569,9 @@ export function registerDevRoutes(app) {
         meta: { guild: tokenJson.webhook.guild_id || '' },
         userId: state.userId,
       })
+      void registerDiscordChatCommand(tokenJson.webhook.guild_id).catch((error) => {
+        console.error('[dev] discord command', error instanceof Error ? error.message : error)
+      })
       return res.redirect(`${origin}/app/dev/connections?discord=connected`)
     } catch (error) {
       return fail(error instanceof Error ? error.message : 'No se pudo completar Discord.')
@@ -1224,6 +1624,22 @@ export function registerDevRoutes(app) {
       return res.json({ ok: true })
     } catch (error) {
       return res.status(500).json({ error: error instanceof Error ? error.message : 'No se pudo desconectar Slack.' })
+    }
+  })
+
+  app.post('/api/dev/notify', async (req, res) => {
+    const user = await requireSession(req, res)
+    if (!user) return
+    const workspaceId = String(req.body?.workspaceId || '')
+    const text = String(req.body?.text || '').trim().slice(0, 500)
+    try {
+      const allowed = await memberWorkspaceIds(user.id)
+      if (!workspaceId || !allowed.has(workspaceId)) return res.status(403).json({ error: 'No perteneces a este espacio.' })
+      if (!text) return res.status(400).json({ error: 'Falta el aviso.' })
+      await notifySlack(workspaceId, text)
+      return res.json({ ok: true })
+    } catch (error) {
+      return res.status(500).json({ error: error instanceof Error ? error.message : 'No se pudo enviar el aviso.' })
     }
   })
 
@@ -1332,12 +1748,12 @@ function mcpTools() {
   return [
     {
       name: 'list_issues',
-      description: 'Lista los issues del espacio. Pasa applicationId para ver solo una aplicación.',
+      description: 'Lista los issues del espacio. Pasa applicationId de la aplicación que indicó el usuario. Usa list_applications para encontrar ese id.',
       inputSchema: { type: 'object', properties: { applicationId: { type: 'string' } } },
     },
     {
       name: 'create_issue',
-      description: 'Crea un issue dentro de una aplicación. Pasa applicationId para que el trabajo quede en esa aplicación.',
+      description: 'Crea un issue en la aplicación que indicó el usuario. Pasa applicationId. Usa list_applications para encontrar ese id. La vista abierta en la web no decide la aplicación.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -1393,8 +1809,8 @@ function mcpTools() {
         required: ['identifier', 'body'],
       },
     },
-    { name: 'workspace_summary', description: 'Devuelve avance, porcentaje y pendientes.', inputSchema: { type: 'object', properties: {} } },
-    { name: 'list_applications', description: 'Lista las aplicaciones del espacio. La aplicación es el proyecto de trabajo. Si repo está vacío, es local. Si tiene repo, viene de GitHub.', inputSchema: { type: 'object', properties: {} } },
+    { name: 'workspace_summary', description: 'Devuelve el resumen de avance, lo hecho y lo pendiente. Úsalo cuando el usuario pida cómo van las aplicaciones o los issues.', inputSchema: { type: 'object', properties: {} } },
+    { name: 'list_applications', description: 'Lista las aplicaciones del espacio. Cuando el usuario nombra una aplicación, busca aquí su id y úsalo en los issues y notas. Si repo está vacío, es local. Si tiene repo, viene de GitHub.', inputSchema: { type: 'object', properties: {} } },
     {
       name: 'list_notes',
       description: 'Lee la bitácora del equipo.',
@@ -1490,7 +1906,7 @@ async function callTool(workspaceId, name, args) {
     const db = getServerDb()
     const { data, error } = await db.from('dev_applications').select('*').eq('workspace_id', workspaceId)
     if (error) throw new Error(error.message)
-    return { content: [{ type: 'text', text: JSON.stringify(data || [], null, 2) }] }
+    return { content: [{ type: 'text', text: JSON.stringify((data || []).map(publicApplication), null, 2) }] }
   }
   if (name === 'list_notes') {
     const db = getServerDb()

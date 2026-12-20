@@ -534,5 +534,25 @@ watch(
         <p class="mt-3 text-xs text-[#626f86]">La autorización real usa DISCORD_CLIENT_ID y DISCORD_CLIENT_SECRET.</p>
       </div>
     </article>
+
+    <article v-if="!loading" class="mt-4 max-w-2xl rounded-xl border border-[#091e4214] bg-white p-5">
+      <h2 class="font-medium text-[#172b4d]">Preguntar desde Slack o Discord</h2>
+      <p class="mt-1 text-sm text-[#626f86]">Además de los avisos, el chat puede pedir el resumen, los issues abiertos o las aplicaciones.</p>
+      <p class="mt-3 text-xs font-medium text-[#626f86]">Slack</p>
+      <p class="mt-1 break-all font-mono text-xs text-[#172b4d]">{{ status?.chat.slackUrl }}</p>
+      <p class="mt-1 text-xs text-[#626f86]">Crea el comando /quinlist con esa URL. En el servidor hace falta SLACK_SIGNING_SECRET. {{ status?.chat.slackReady ? 'La firma de Slack ya está lista.' : 'Todavía falta SLACK_SIGNING_SECRET.' }} Después de desplegar, vuelve a conectar Slack.</p>
+      <p class="mt-3 text-xs font-medium text-[#626f86]">Discord</p>
+      <p class="mt-1 break-all font-mono text-xs text-[#172b4d]">{{ status?.chat.discordUrl }}</p>
+      <p class="mt-1 text-xs text-[#626f86]">Pon esa URL como Interactions Endpoint. En el servidor hacen falta DISCORD_PUBLIC_KEY y DISCORD_BOT_TOKEN. {{ status?.chat.discordReady ? 'Discord ya puede registrar /quinlist.' : 'Todavía faltan esas dos claves.' }} Luego usa /quinlist y escribe resumen, issues o aplicaciones.</p>
+    </article>
+
+    <article v-if="!loading" class="mt-4 max-w-2xl rounded-xl border border-[#091e4214] bg-white p-5">
+      <h2 class="font-medium text-[#172b4d]">Otras conexiones que suman</h2>
+      <ul class="mt-2 space-y-1 text-sm text-[#626f86]">
+        <li>GitLab ya se puede conectar para equipos que no usan GitHub.</li>
+        <li>El correo avisa al administrador cuando un pull request espera revisión.</li>
+        <li>Más adelante conviene sumar Microsoft Teams, importar issues de Jira o Linear, y avisos por correo cuando un agente cierra trabajo.</li>
+      </ul>
+    </article>
   </div>
 </template>

@@ -147,21 +147,37 @@ const empty = computed(
         <span class="text-xs text-[#626f86]">{{ section.issues.length }}</span>
       </div>
       <p class="mb-2 text-xs text-[#626f86]">{{ section.hint }}</p>
-      <div v-if="section.issues.length" class="overflow-hidden rounded-xl border border-[#091e4229] bg-white">
-        <button
-          v-for="issue in section.issues"
-          :key="`${section.id}-${issue.id}`"
-          type="button"
-          class="flex w-full items-center gap-3 border-b border-[#f0f0f2] px-3 py-2 text-left text-sm last:border-0 hover:bg-[#fafafa]"
-          @click="router.push(`/app/dev/issues/${issue.identifier}`)"
-        >
-          <span class="w-14 shrink-0 text-xs text-[#626f86]">{{ issue.identifier }}</span>
-          <DevAppTicketMark :show="issue.source === 'app'" />
-          <span class="min-w-0 flex-1 truncate">{{ issue.title }}</span>
-          <span class="hidden text-xs text-[#626f86] sm:inline">{{ DEV_PRIORITY_LABELS[issue.priority] }}</span>
-          <span class="w-24 shrink-0 text-xs text-[#5c616b]">{{ DEV_STATUS_LABELS[issue.status] }}</span>
-          <span class="hidden w-28 truncate text-xs text-[#626f86] md:inline">{{ memberName(issue.assigneeId) }}</span>
-        </button>
+      <div v-if="section.issues.length" class="overflow-x-auto rounded-xl border border-[#091e4229] bg-white">
+        <table class="w-full table-fixed text-left text-sm">
+          <thead class="bg-[#f7f8fa] text-xs text-[#626f86]">
+            <tr>
+              <th class="w-16 px-3 py-2 font-medium">Issue</th>
+              <th class="px-3 py-2 font-medium">Título</th>
+              <th class="hidden w-20 px-3 py-2 font-medium lg:table-cell">Prioridad</th>
+              <th class="w-24 px-3 py-2 font-medium">Estado</th>
+              <th class="hidden w-28 px-3 py-2 font-medium xl:table-cell">Asignado</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="issue in section.issues"
+              :key="`${section.id}-${issue.id}`"
+              class="cursor-pointer border-t border-[#f0f0f2] hover:bg-[#fafafa]"
+              @click="router.push(`/app/dev/issues/${issue.identifier}`)"
+            >
+              <td class="whitespace-nowrap px-3 py-2 text-xs text-[#626f86]">
+                <span class="inline-flex items-center gap-1">
+                  {{ issue.identifier }}
+                  <DevAppTicketMark :show="issue.source === 'app'" />
+                </span>
+              </td>
+              <td class="truncate px-3 py-2 text-[#172b4d]">{{ issue.title }}</td>
+              <td class="hidden px-3 py-2 text-xs text-[#626f86] lg:table-cell">{{ DEV_PRIORITY_LABELS[issue.priority] }}</td>
+              <td class="whitespace-nowrap px-3 py-2 text-xs text-[#5c616b]">{{ DEV_STATUS_LABELS[issue.status] }}</td>
+              <td class="hidden truncate px-3 py-2 text-xs text-[#626f86] xl:table-cell">{{ memberName(issue.assigneeId) }}</td>
+            </tr>
+          </tbody>
+        </table>
       </div>
       <p v-else class="rounded-xl border border-dashed border-[#091e4229] bg-white px-3 py-3 text-xs text-[#626f86]">Nada en esta sección.</p>
     </section>

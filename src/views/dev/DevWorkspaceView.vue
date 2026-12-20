@@ -8,6 +8,7 @@ import DevConnectionsPanel from '@/components/dev/DevConnectionsPanel.vue'
 import DevAgentsPanel from '@/components/dev/DevAgentsPanel.vue'
 import DevNotesPanel from '@/components/dev/DevNotesPanel.vue'
 import DevAppsPanel from '@/components/dev/DevAppsPanel.vue'
+import DevSummaryPanel from '@/components/dev/DevSummaryPanel.vue'
 import DevAutomationsPanel from '@/components/dev/DevAutomationsPanel.vue'
 import DevProjectsPanel from '@/components/dev/DevProjectsPanel.vue'
 import DevAppTicketMark from '@/components/dev/DevAppTicketMark.vue'
@@ -42,7 +43,7 @@ const relatedKey = ref('')
 const cycleName = ref('')
 const cycleStart = ref('')
 const cycleEnd = ref('')
-const copied = ref(false)
+const cycleOpen = ref(false)
 const reviewMessage = ref('')
 
 const members = computed(() => quinlist.currentWorkspace?.members ?? [])
@@ -52,6 +53,30 @@ function memberName(userId: string | null) {
   return auth.users.find((user) => user.id === userId)?.name
     ?? quinlist.currentWorkspace?.members.find((member) => member.userId === userId)?.userId
     ?? 'Alguien'
+}
+
+function applicationName(id: string | null) {
+  if (!id) return 'Sin aplicación'
+  return dev.applications.find((application) => application.id === id)?.name ?? 'Sin aplicación'
+}
+
+function cycleDone(cycleId: string) {
+  return dev.issues.filter((issue) => issue.cycleId === cycleId && issue.status === 'done').length
+}
+
+function cycleOpenCount(cycleId: string) {
+  return dev.issues.filter((issue) => issue.cycleId === cycleId && isOpenStatus(issue.status)).length
+}
+
+function cycleDates(cycle: { startsAt: string | null; endsAt: string | null }) {
+  if (!cycle.startsAt && !cycle.endsAt) return 'Sin fechas'
+  return `${cycle.startsAt || '—'} → ${cycle.endsAt || '—'}`
+}
+
+function cycleStatus(status: string) {
+  if (status === 'active') return 'Activo'
+  if (status === 'completed') return 'Cerrado'
+  return 'Planeado'
 }
 
 const filtered = computed(() => {
@@ -101,6 +126,7 @@ function openIssue(issue: DevIssue) {
 
 function onListKey(e: KeyboardEvent) {
   if (section.value !== 'issues' && section.value !== 'mine') return
+  if (e.ctrlKey || e.metaKey || e.altKey) return
   if (e.key === 'j') selectedIndex.value = Math.min(filtered.value.length - 1, selectedIndex.value + 1)
   if (e.key === 'k') selectedIndex.value = Math.max(0, selectedIndex.value - 1)
   if (e.key === 'Enter' && filtered.value[selectedIndex.value]) openIssue(filtered.value[selectedIndex.value]!)
@@ -162,12 +188,6 @@ async function submitRelation() {
   if (!other) return
   await dev.addRelation(current.value.id, other.id, 'related')
   relatedKey.value = ''
-}
-
-async function copySummary() {
-  await navigator.clipboard.writeText(dev.summaryText())
-  copied.value = true
-  setTimeout(() => (copied.value = false), 1500)
 }
 
 </script>
@@ -376,23 +396,41 @@ async function copySummary() {
           </button>
         </div>
 
-        <div v-if="view === 'list'" class="overflow-hidden rounded-xl border border-[#091e4229] bg-white">
-          <button
-            v-for="(issue, index) in filtered"
-            :key="issue.id"
-            type="button"
-            class="flex w-full items-center gap-3 border-b border-[#f0f0f2] px-3 py-2 text-left text-sm last:border-0"
-            :class="index === selectedIndex ? 'bg-[#eef6fc]' : 'hover:bg-[#fafafa]'"
-            @click="openIssue(issue)"
-          >
-            <span class="w-14 shrink-0 text-xs text-[#626f86]">{{ issue.identifier }}</span>
-            <DevAppTicketMark :show="issue.source === 'app'" />
-            <span class="min-w-0 flex-1 truncate">{{ issue.title }}</span>
-            <span class="hidden text-xs text-[#626f86] sm:inline">{{ DEV_PRIORITY_LABELS[issue.priority] }}</span>
-            <span class="w-24 shrink-0 text-xs text-[#5c616b]">{{ DEV_STATUS_LABELS[issue.status] }}</span>
-            <span class="hidden w-28 truncate text-xs text-[#626f86] md:inline">{{ memberName(issue.assigneeId) }}</span>
-          </button>
-          <p v-if="!filtered.length" class="px-4 py-10 text-center text-sm text-[#626f86]">No hay issues en esta vista. Pulsa C para crear uno.</p>
+        <div v-if="view === 'list'" class="overflow-x-auto rounded-xl border border-[#091e4229] bg-white">
+          <table class="w-full table-fixed text-left text-sm">
+            <thead class="bg-[#f7f8fa] text-xs text-[#626f86]">
+              <tr>
+                <th class="w-16 px-3 py-2 font-medium">Issue</th>
+                <th class="px-3 py-2 font-medium">Título</th>
+                <th class="hidden w-28 px-3 py-2 font-medium xl:table-cell">Aplicación</th>
+                <th class="hidden w-20 px-3 py-2 font-medium lg:table-cell">Prioridad</th>
+                <th class="w-24 px-3 py-2 font-medium">Estado</th>
+                <th class="hidden w-28 px-3 py-2 font-medium xl:table-cell">Asignado</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="(issue, index) in filtered"
+                :key="issue.id"
+                class="cursor-pointer border-t border-[#f0f0f2]"
+                :class="index === selectedIndex ? 'bg-[#eef6fc]' : 'hover:bg-[#fafafa]'"
+                @click="openIssue(issue)"
+              >
+                <td class="whitespace-nowrap px-3 py-2 text-xs text-[#626f86]">
+                  <span class="inline-flex items-center gap-1">
+                    {{ issue.identifier }}
+                    <DevAppTicketMark :show="issue.source === 'app'" />
+                  </span>
+                </td>
+                <td class="truncate px-3 py-2 text-[#172b4d]">{{ issue.title }}</td>
+                <td class="hidden truncate px-3 py-2 text-xs text-[#626f86] xl:table-cell">{{ applicationName(issue.applicationId) }}</td>
+                <td class="hidden px-3 py-2 text-xs text-[#626f86] lg:table-cell">{{ DEV_PRIORITY_LABELS[issue.priority] }}</td>
+                <td class="whitespace-nowrap px-3 py-2 text-xs text-[#5c616b]">{{ DEV_STATUS_LABELS[issue.status] }}</td>
+                <td class="hidden truncate px-3 py-2 text-xs text-[#626f86] xl:table-cell">{{ memberName(issue.assigneeId) }}</td>
+              </tr>
+            </tbody>
+          </table>
+          <p v-if="!filtered.length" class="px-4 py-10 text-center text-sm text-[#626f86]">No hay issues en esta vista. Usa el botón Issue para crear uno.</p>
         </div>
 
         <div v-else class="flex gap-3 overflow-x-auto pb-3">
@@ -416,38 +454,60 @@ async function copySummary() {
       </template>
 
       <template v-else-if="section === 'cycles'">
-        <h1 class="text-lg font-semibold">Ciclos</h1>
-        <form class="mt-4 flex flex-wrap gap-2" @submit.prevent="dev.createCycle(cycleName, cycleStart, cycleEnd); cycleName = ''">
-          <input v-model="cycleName" class="rounded-md border border-[#091e4229] px-3 py-1.5 text-sm" placeholder="Nombre del ciclo" />
-          <input v-model="cycleStart" type="date" class="rounded-md border border-[#091e4229] px-3 py-1.5 text-sm" />
-          <input v-model="cycleEnd" type="date" class="rounded-md border border-[#091e4229] px-3 py-1.5 text-sm" />
-          <button class="rounded-md bg-[#2d7eb8] px-3 py-1.5 text-sm text-white">Crear ciclo</button>
-        </form>
-        <article v-for="cycle in dev.cycles" :key="cycle.id" class="mt-3 rounded-xl border border-[#091e4229] bg-white p-4">
-          <div class="flex flex-wrap items-center gap-2">
-            <h2 class="font-medium">{{ cycle.name }}</h2>
-            <span class="text-xs text-[#626f86]">{{ cycle.status }} · {{ cycle.startsAt }} → {{ cycle.endsAt }}</span>
-            <button v-if="cycle.status !== 'active'" class="ml-auto text-sm text-[#2d7eb8]" type="button" @click="dev.setCycleStatus(cycle.id, 'active')">Activar</button>
-            <button v-if="cycle.status === 'active'" class="ml-auto text-sm text-[#2d7eb8]" type="button" @click="dev.setCycleStatus(cycle.id, 'completed')">Cerrar ciclo</button>
+        <div class="flex items-start gap-3">
+          <div class="min-w-0 flex-1">
+            <h1 class="text-xl font-semibold text-[#172b4d]">Ciclos</h1>
+            <p class="mt-1 text-sm text-[#626f86]">Aquí están los ciclos del equipo.</p>
           </div>
-          <p class="mt-1 text-sm text-[#5c616b]">{{ cycle.goal }}</p>
-          <p class="mt-2 text-xs text-[#626f86]">{{ dev.issues.filter((issue) => issue.cycleId === cycle.id && issue.status === 'done').length }} hechos · {{ dev.issues.filter((issue) => issue.cycleId === cycle.id && isOpenStatus(issue.status)).length }} abiertos</p>
-        </article>
+          <button type="button" class="btn-brand shrink-0" @click="cycleOpen = true; cycleName = ''; cycleStart = ''; cycleEnd = ''">Crear ciclo</button>
+        </div>
+        <div class="mt-4 overflow-x-auto rounded-xl border border-[#091e4229] bg-white">
+          <table class="w-full text-left text-sm">
+            <thead class="bg-[#f7f8fa] text-xs text-[#626f86]">
+              <tr>
+                <th class="px-3 py-2 font-medium">Ciclo</th>
+                <th class="px-3 py-2 font-medium">Estado</th>
+                <th class="hidden px-3 py-2 font-medium sm:table-cell">Avance</th>
+                <th class="px-3 py-2 font-medium"></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="cycle in dev.cycles" :key="cycle.id" class="border-t border-[#f0f0f2]">
+                <td class="px-3 py-3">
+                  <p class="font-medium text-[#172b4d]">{{ cycle.name }}</p>
+                  <p class="mt-0.5 text-xs text-[#626f86]">{{ cycleDates(cycle) }} · {{ cycleDone(cycle.id) }} hechos · {{ cycleOpenCount(cycle.id) }} abiertos</p>
+                  <p v-if="cycle.goal" class="mt-0.5 text-xs text-[#626f86]">{{ cycle.goal }}</p>
+                </td>
+                <td class="whitespace-nowrap px-3 py-3 text-xs text-[#5c616b]">{{ cycleStatus(cycle.status) }}</td>
+                <td class="hidden whitespace-nowrap px-3 py-3 text-xs text-[#626f86] sm:table-cell">{{ cycleDone(cycle.id) }} / {{ cycleDone(cycle.id) + cycleOpenCount(cycle.id) }}</td>
+                <td class="whitespace-nowrap px-3 py-3 text-right">
+                  <button v-if="cycle.status !== 'active'" class="text-sm text-[#2d7eb8]" type="button" @click="dev.setCycleStatus(cycle.id, 'active')">Activar</button>
+                  <button v-if="cycle.status === 'active'" class="text-sm text-[#2d7eb8]" type="button" @click="dev.setCycleStatus(cycle.id, 'completed')">Cerrar</button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <p v-if="!dev.cycles.length" class="px-4 py-8 text-center text-sm text-[#626f86]">Todavía no hay ciclos. Pulsa Crear ciclo para abrir el formulario.</p>
+        </div>
+        <div v-if="cycleOpen" class="fixed inset-0 z-[70] flex items-center justify-center bg-[#172b4d]/40 p-4" @click.self="cycleOpen = false">
+          <form class="w-full max-w-md rounded-2xl bg-white p-5 shadow-[0_24px_60px_rgba(23,43,77,0.22)]" @submit.prevent="dev.createCycle(cycleName, cycleStart, cycleEnd); cycleName = ''; cycleOpen = false">
+            <h2 class="text-base font-semibold text-[#172b4d]">Crear ciclo</h2>
+            <input v-model="cycleName" class="mt-3 w-full rounded-xl border border-[#091e4229] px-3 py-2 text-sm" placeholder="Nombre del ciclo" />
+            <div class="mt-3 grid grid-cols-2 gap-2">
+              <input v-model="cycleStart" type="date" class="rounded-xl border border-[#091e4229] px-3 py-2 text-sm" />
+              <input v-model="cycleEnd" type="date" class="rounded-xl border border-[#091e4229] px-3 py-2 text-sm" />
+            </div>
+            <div class="mt-4 flex justify-end gap-2">
+              <button type="button" class="px-3 py-2 text-sm text-[#44546f]" @click="cycleOpen = false">Cancelar</button>
+              <button class="btn-brand" :disabled="!cycleName.trim()">Crear ciclo</button>
+            </div>
+          </form>
+        </div>
       </template>
 
       <DevProjectsPanel v-else-if="section === 'projects'" />
 
-      <template v-else>
-        <h1 class="text-lg font-semibold">Resumen del equipo</h1>
-        <div class="mt-4 grid gap-3 sm:grid-cols-4">
-          <div class="rounded-xl border border-[#091e4229] bg-white p-4"><p class="text-2xl font-semibold">{{ dev.progress.percent }}%</p><p class="text-xs text-[#626f86]">avance</p></div>
-          <div class="rounded-xl border border-[#091e4229] bg-white p-4"><p class="text-2xl font-semibold">{{ dev.progress.done }}</p><p class="text-xs text-[#626f86]">hechos</p></div>
-          <div class="rounded-xl border border-[#091e4229] bg-white p-4"><p class="text-2xl font-semibold">{{ dev.progress.open }}</p><p class="text-xs text-[#626f86]">abiertos</p></div>
-          <div class="rounded-xl border border-[#091e4229] bg-white p-4"><p class="text-2xl font-semibold">{{ dev.issues.filter((issue) => issue.status === 'triage').length }}</p><p class="text-xs text-[#626f86]">en triage</p></div>
-        </div>
-        <pre class="mt-4 whitespace-pre-wrap rounded-xl border border-[#091e4229] bg-white p-4 text-sm">{{ dev.summaryText() }}</pre>
-        <button type="button" class="mt-3 rounded-md bg-[#2d7eb8] px-3 py-1.5 text-sm text-white" @click="copySummary">{{ copied ? 'Copiado' : 'Copiar para Cursor o Claude' }}</button>
-      </template>
+      <DevSummaryPanel v-else-if="section === 'summary'" />
     </div>
   </DevShell>
 </template>

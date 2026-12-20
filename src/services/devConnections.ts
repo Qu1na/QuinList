@@ -18,6 +18,7 @@ export interface DevConnectionsStatus {
   slack: DevSlackConnection
   gitlab: { oauthReady: boolean; connected: boolean; repo: string }
   discord: { oauthReady: boolean; connected: boolean; channel: string }
+  chat: { slackReady: boolean; discordReady: boolean; slackUrl: string; discordUrl: string }
   serverUp: boolean
   localPractice: boolean
 }
@@ -77,6 +78,12 @@ function localStatus(workspaceId: string, serverUp: boolean): DevConnectionsStat
     },
     gitlab: { oauthReady: false, connected: false, repo: '' },
     discord: { oauthReady: false, connected: false, channel: '' },
+    chat: {
+      slackReady: false,
+      discordReady: false,
+      slackUrl: `${typeof window !== 'undefined' ? window.location.origin : ''}/api/dev/slack/commands`,
+      discordUrl: `${typeof window !== 'undefined' ? window.location.origin : ''}/api/dev/discord/interactions`,
+    },
   }
 }
 
@@ -129,6 +136,12 @@ export async function loadConnections(workspaceId: string): Promise<DevConnectio
         oauthReady: Boolean(json.discord?.oauthReady),
         connected: Boolean(json.discord?.connected),
         channel: String(json.discord?.channel || ''),
+      },
+      chat: {
+        slackReady: Boolean(json.chat?.slackReady),
+        discordReady: Boolean(json.chat?.discordReady),
+        slackUrl: String(json.chat?.slackUrl || `${window.location.origin}/api/dev/slack/commands`),
+        discordUrl: String(json.chat?.discordUrl || `${window.location.origin}/api/dev/discord/interactions`),
       },
     }
   } catch {

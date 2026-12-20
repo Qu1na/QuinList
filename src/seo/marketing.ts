@@ -1926,7 +1926,7 @@ export const marketingPages: MarketingPage[] = [
         bullets: [
           'Bandeja, mis issues y lista o tablero',
           'Detalle con comentarios, actividad, sub-issues y relaciones',
-          'Resumen con porcentaje de avance para pegarlo en Cursor o Claude',
+          'Resumen de lo hecho y lo pendiente en cada aplicación',
         ],
       },
     ],
