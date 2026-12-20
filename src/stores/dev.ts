@@ -628,7 +628,12 @@ export const useDevStore = defineStore('dev', () => {
       createdAt: nowIso(),
     }
     tokens.value = [token, ...tokens.value]
+    error.value = ''
     await write('dev_api_tokens', token.id, tokenRow(token))
+    if (error.value) {
+      tokens.value = tokens.value.filter((item) => item.id !== token.id)
+      return null
+    }
     return raw
   }
 

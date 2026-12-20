@@ -239,6 +239,22 @@ export async function selectGitlabRepo(ticket: string, repo: string) {
   return json as { repo: string; url: string }
 }
 
+export async function disconnectGitlab(workspaceId: string) {
+  const { res, json } = await api('/api/dev/gitlab/disconnect', {
+    method: 'POST',
+    body: JSON.stringify({ workspaceId }),
+  })
+  if (!res.ok) throw new Error(json.error || 'No se pudo desconectar GitLab.')
+}
+
+export async function disconnectDiscord(workspaceId: string) {
+  const { res, json } = await api('/api/dev/discord/disconnect', {
+    method: 'POST',
+    body: JSON.stringify({ workspaceId }),
+  })
+  if (!res.ok) throw new Error(json.error || 'No se pudo desconectar Discord.')
+}
+
 export async function startDiscordConnect(workspaceId: string) {
   const origin = window.location.origin
   const { res, json } = await api(

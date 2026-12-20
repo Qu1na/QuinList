@@ -1079,6 +1079,36 @@ export function registerDevRoutes(app) {
     }
   })
 
+  app.post('/api/dev/gitlab/disconnect', async (req, res) => {
+    const user = await requireSession(req, res)
+    if (!user) return
+    const workspaceId = String(req.body?.workspaceId || '')
+    try {
+      const allowed = await memberWorkspaceIds(user.id)
+      if (!workspaceId || !allowed.has(workspaceId)) return res.status(403).json({ error: 'No perteneces a este espacio.' })
+      const db = getServerDb()
+      await db.from('dev_connections').eq('workspace_id', workspaceId).eq('provider', 'gitlab').delete()
+      return res.json({ ok: true })
+    } catch (error) {
+      return res.status(500).json({ error: error instanceof Error ? error.message : 'No se pudo desconectar GitLab.' })
+    }
+  })
+
+  app.post('/api/dev/discord/disconnect', async (req, res) => {
+    const user = await requireSession(req, res)
+    if (!user) return
+    const workspaceId = String(req.body?.workspaceId || '')
+    try {
+      const allowed = await memberWorkspaceIds(user.id)
+      if (!workspaceId || !allowed.has(workspaceId)) return res.status(403).json({ error: 'No perteneces a este espacio.' })
+      const db = getServerDb()
+      await db.from('dev_connections').eq('workspace_id', workspaceId).eq('provider', 'discord').delete()
+      return res.json({ ok: true })
+    } catch (error) {
+      return res.status(500).json({ error: error instanceof Error ? error.message : 'No se pudo desconectar Discord.' })
+    }
+  })
+
   app.post('/api/dev/slack/disconnect', async (req, res) => {
     const user = await requireSession(req, res)
     if (!user) return
@@ -1102,22 +1132,36 @@ export function registerDevRoutes(app) {
     res.json({ ok: true, githubOauth: githubOauthReady(), slackOauth: slackOauthReady() })
   })
 
+  app.get('/api/dev/mcp', async (req, res) => {
+    const agent = await requireAgent(req, res)
+    if (!agent) return
+    res.set('Allow', 'POST')
+    return res.status(405).json({ error: 'Este servidor MCP responde por POST.' })
+  })
+
   app.post('/api/dev/mcp', async (req, res) => {
     const agent = await requireAgent(req, res)
     if (!agent) return
     const body = req.body || {}
     const id = body.id ?? null
+    const notification = id === null || id === undefined || String(body.method || '').startsWith('notifications/')
+    if (notification && body.method !== 'initialize' && body.method !== 'tools/list' && body.method !== 'tools/call' && body.method !== 'ping') {
+      return res.status(202).end()
+    }
     try {
       if (body.method === 'initialize') {
         return res.json({
           jsonrpc: '2.0',
           id,
           result: {
-            protocolVersion: '2024-11-05',
+            protocolVersion: '2025-03-26',
             capabilities: { tools: {} },
             serverInfo: { name: 'quinlist', version: '1.0.0' },
           },
         })
+      }
+      if (body.method === 'ping') {
+        return res.json({ jsonrpc: '2.0', id, result: {} })
       }
       if (body.method === 'tools/list') {
         return res.json({ jsonrpc: '2.0', id, result: { tools: mcpTools() } })

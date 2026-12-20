@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import BrandIcon from '@/components/brand/BrandIcon.vue'
+import { isMatuConfigured } from '@/lib/matu'
 import { useQuinListStore } from '@/stores/quinlist'
 import { useDevStore } from '@/stores/dev'
 import {
@@ -16,10 +17,13 @@ import {
   selectGithubRepo,
   listGitlabRepos,
   selectGitlabRepo,
+  sessionToken,
   startDiscordConnect,
   startGithubConnect,
   startGitlabConnect,
   startSlackConnect,
+  disconnectGitlab,
+  disconnectDiscord,
   type DevConnectionsStatus,
 } from '@/services/devConnections'
 
@@ -30,7 +34,10 @@ const router = useRouter()
 
 const status = ref<DevConnectionsStatus | null>(null)
 const message = ref('')
+const messageKind = ref<'info' | 'success' | 'error'>('info')
 const busy = ref(false)
+const loading = ref(true)
+const returning = ref('')
 const pickingGithub = ref(false)
 const pickingSlack = ref(false)
 const repos = ref<{ fullName: string; private: boolean; url: string }[]>([])
@@ -63,10 +70,36 @@ const githubCallback = computed(() => `${window.location.origin}/api/dev/github/
 const slackCallback = computed(() => `${window.location.origin}/api/dev/slack/callback`)
 const gitlabCallback = computed(() => `${window.location.origin}/api/dev/gitlab/callback`)
 
+function setMessage(text: string, kind: 'info' | 'success' | 'error' = 'info') {
+  message.value = text
+  messageKind.value = kind
+}
+
+async function waitForWorkspace() {
+  const started = Date.now()
+  while (Date.now() - started < 15000) {
+    const sessionOk = !isMatuConfigured() || Boolean(sessionToken())
+    if (quinlist.isReady && quinlist.currentWorkspaceId && sessionOk) break
+    await new Promise((resolve) => setTimeout(resolve, 150))
+  }
+  return quinlist.currentWorkspaceId
+}
+
+const gitlabConnected = computed(() => Boolean(status.value?.gitlab.connected || gitlabRepo.value))
+const discordConnected = computed(() => Boolean(status.value?.discord.connected || discordChannel.value))
+
 async function refresh() {
   const workspaceId = quinlist.currentWorkspaceId
   if (!workspaceId) return
   status.value = await loadConnections(workspaceId)
+}
+
+function providerName() {
+  if (route.query.github) return 'GitHub'
+  if (route.query.slack) return 'Slack'
+  if (route.query.gitlab) return 'GitLab'
+  if (route.query.discord) return 'Discord'
+  return ''
 }
 
 async function connectGithub() {
@@ -102,9 +135,12 @@ async function chooseRepo(repo: string) {
     if (ticket.value && status.value && !status.value.localPractice) {
       const saved = await selectGithubRepo(ticket.value, repo)
       await dev.saveTeamSettings({ githubRepo: saved.repo })
-      message.value = saved.webhookCreated
-        ? `GitHub quedó conectado a ${saved.url}.`
-        : `Repositorio conectado. El webhook necesita una URL pública: ${saved.webhookUrl}`
+      setMessage(
+        saved.webhookCreated
+          ? `GitHub quedó conectado a ${saved.url}.`
+          : `Repositorio conectado. El webhook necesita una URL pública: ${saved.webhookUrl}`,
+        'success',
+      )
       await router.replace('/app/dev/connections')
     } else {
       connectLocalGithub(workspaceId, repo)
@@ -195,7 +231,7 @@ async function chooseGitlab(repo: string) {
     try {
       const saved = await selectGitlabRepo(ticket.value, repo)
       writeExtra({ gitlab: saved.repo })
-      message.value = `GitLab quedó conectado a ${saved.url}.`
+      setMessage(`GitLab quedó conectado a ${saved.url}.`, 'success')
       pickingGitlab.value = false
       await router.replace('/app/dev/connections')
       await refresh()
@@ -237,8 +273,43 @@ async function removeSlack() {
   try {
     await disconnectSlack(workspaceId, status.value.localPractice)
     await refresh()
+    setMessage('Slack quedó desconectado.', 'success')
   } catch (error) {
-    message.value = error instanceof Error ? error.message : 'No se pudo desconectar Slack.'
+    setMessage(error instanceof Error ? error.message : 'No se pudo desconectar Slack.', 'error')
+  } finally {
+    busy.value = false
+  }
+}
+
+async function removeGitlab() {
+  const workspaceId = quinlist.currentWorkspaceId
+  if (!workspaceId) return
+  busy.value = true
+  try {
+    if (status.value?.gitlab.oauthReady && sessionReady()) await disconnectGitlab(workspaceId)
+    writeExtra({ gitlab: '' })
+    gitlabRepo.value = ''
+    await refresh()
+    setMessage('GitLab quedó desconectado.', 'success')
+  } catch (error) {
+    setMessage(error instanceof Error ? error.message : 'No se pudo desconectar GitLab.', 'error')
+  } finally {
+    busy.value = false
+  }
+}
+
+async function removeDiscord() {
+  const workspaceId = quinlist.currentWorkspaceId
+  if (!workspaceId) return
+  busy.value = true
+  try {
+    if (status.value?.discord.oauthReady && sessionReady()) await disconnectDiscord(workspaceId)
+    writeExtra({ discord: '' })
+    discordChannel.value = ''
+    await refresh()
+    setMessage('Discord quedó desconectado.', 'success')
+  } catch (error) {
+    setMessage(error instanceof Error ? error.message : 'No se pudo desconectar Discord.', 'error')
   } finally {
     busy.value = false
   }
@@ -248,45 +319,67 @@ onMounted(async () => {
   const extra = readExtra()
   gitlabRepo.value = extra.gitlab ?? ''
   discordChannel.value = extra.discord ?? ''
-  await refresh()
-  if (route.query.github === 'choose' && ticket.value) {
-    pickingGithub.value = true
-    try {
-      repos.value = await listGithubRepos(ticket.value)
-    } catch (error) {
-      message.value = error instanceof Error ? error.message : 'Vuelve a conectar GitHub.'
+  const from = providerName()
+  if (from) returning.value = `Volviste de ${from}. Estamos terminando la conexión, dame un momento.`
+  loading.value = true
+  try {
+    const workspaceId = await waitForWorkspace()
+    if (!workspaceId || (isMatuConfigured() && !sessionToken())) {
+      setMessage('No se pudo cargar el espacio. Recarga la página e inténtalo otra vez.', 'error')
+      return
     }
-  }
-  if (route.query.github === 'error' || route.query.slack === 'error') {
-    message.value = typeof route.query.reason === 'string' ? route.query.reason : 'La conexión no se completó.'
-  }
-  if (route.query.slack === 'connected') {
-    message.value = 'Slack quedó conectado. Los issues nuevos y los cambios de estado llegan al canal que autorizaste.'
+    const extraReady = readExtra()
+    gitlabRepo.value = extraReady.gitlab || gitlabRepo.value
+    discordChannel.value = extraReady.discord || discordChannel.value
     await refresh()
-  }
-  if (route.query.gitlab === 'choose' && ticket.value) {
-    pickingGitlab.value = true
-    try {
-      gitlabRepos.value = await listGitlabRepos(ticket.value)
-    } catch (error) {
-      message.value = error instanceof Error ? error.message : 'Vuelve a conectar GitLab.'
+    if (route.query.github === 'choose' && ticket.value) {
+      pickingGithub.value = true
+      returning.value = 'GitHub autorizó el acceso. Cargando tus repositorios…'
+      try {
+        repos.value = await listGithubRepos(ticket.value)
+        setMessage('GitHub autorizó QuinList. Elige el repositorio para terminar.', 'success')
+      } catch (error) {
+        setMessage(error instanceof Error ? error.message : 'Vuelve a conectar GitHub.', 'error')
+      }
     }
+    if (route.query.github === 'error' || route.query.slack === 'error' || route.query.gitlab === 'error' || route.query.discord === 'error') {
+      setMessage(typeof route.query.reason === 'string' ? route.query.reason : 'La conexión no se completó.', 'error')
+    }
+    if (route.query.slack === 'connected') {
+      await refresh()
+      setMessage('Slack quedó conectado. Los avisos de issues llegan al canal que autorizaste.', 'success')
+    }
+    if (route.query.gitlab === 'choose' && ticket.value) {
+      pickingGitlab.value = true
+      returning.value = 'GitLab autorizó el acceso. Cargando tus proyectos…'
+      try {
+        gitlabRepos.value = await listGitlabRepos(ticket.value)
+        setMessage('GitLab autorizó QuinList. Elige el proyecto para terminar.', 'success')
+      } catch (error) {
+        setMessage(error instanceof Error ? error.message : 'Vuelve a conectar GitLab.', 'error')
+      }
+    }
+    if (route.query.discord === 'connected') {
+      await refresh()
+      setMessage('Discord quedó conectado. Los avisos del equipo llegan al canal que autorizaste.', 'success')
+    }
+    if (status.value?.gitlab.repo) gitlabRepo.value = status.value.gitlab.repo
+    if (status.value?.discord.channel) discordChannel.value = status.value.discord.channel
+    if (route.query.github === 'choose' || route.query.gitlab === 'choose') {
+      /* el ticket sigue en la URL hasta elegir repositorio */
+    } else if (route.query.slack === 'connected' || route.query.discord === 'connected' || route.query.github === 'error' || route.query.slack === 'error' || route.query.gitlab === 'error' || route.query.discord === 'error') {
+      await router.replace('/app/dev/connections')
+    }
+  } finally {
+    returning.value = ''
+    loading.value = false
   }
-  if (route.query.gitlab === 'error' || route.query.discord === 'error') {
-    message.value = typeof route.query.reason === 'string' ? route.query.reason : 'La conexión no se completó.'
-  }
-  if (route.query.discord === 'connected') {
-    message.value = 'Discord quedó conectado. Los avisos del equipo llegan al canal que autorizaste.'
-    await refresh()
-  }
-  if (status.value?.gitlab.repo) gitlabRepo.value = status.value.gitlab.repo
-  if (status.value?.discord.channel) discordChannel.value = status.value.discord.channel
 })
 
 watch(
   () => quinlist.currentWorkspaceId,
   () => {
-    void refresh()
+    if (!loading.value) void refresh()
   },
 )
 </script>
@@ -298,9 +391,23 @@ watch(
       Conecta GitHub, GitLab, Slack y Discord con su propia pantalla. QuinList no te pide pegar claves. Si la rama o el PR menciona QL-12, el issue se enlaza solo.
     </p>
 
-    <p v-if="message" class="mt-4 max-w-2xl rounded-lg bg-[#eef6fc] px-3 py-2 text-sm text-[#172b4d]">{{ message }}</p>
+    <div
+      v-if="loading || returning"
+      class="mt-4 flex max-w-2xl items-center gap-3 rounded-xl border border-[#d6e8f6] bg-[#eef6fc] px-4 py-3 text-sm text-[#172b4d]"
+    >
+      <span class="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-[#2d7eb8] border-t-transparent" />
+      <span>{{ returning || 'Cargando conexiones…' }}</span>
+    </div>
+    <p
+      v-else-if="message"
+      class="mt-4 max-w-2xl rounded-lg px-3 py-2 text-sm"
+      :class="messageKind === 'error' ? 'bg-red-50 text-red-700' : messageKind === 'success' ? 'bg-[#e8f6ee] text-[#1f7a4d]' : 'bg-[#eef6fc] text-[#172b4d]'"
+    >
+      {{ message }}
+    </p>
+    <p v-if="loading" class="mt-4 text-sm text-[#626f86]">Estamos revisando qué quedó conectado.</p>
 
-    <article class="mt-5 max-w-2xl rounded-xl border border-[#091e4229] bg-white p-5">
+    <article v-if="!loading" class="mt-5 max-w-2xl rounded-xl border border-[#091e4229] bg-white p-5">
       <div class="flex items-start gap-3">
         <div class="rounded-lg bg-[#f4f5f7] p-2 text-[#172b4d]"><BrandIcon name="github" :size="20" /></div>
         <div class="min-w-0 flex-1">
@@ -340,7 +447,7 @@ watch(
       </div>
     </article>
 
-    <article class="mt-4 max-w-2xl rounded-xl border border-[#091e4229] bg-white p-5">
+    <article v-if="!loading" class="mt-4 max-w-2xl rounded-xl border border-[#091e4229] bg-white p-5">
       <div class="flex items-start gap-3">
         <div class="rounded-lg bg-[#f4f5f7] p-2"><BrandIcon name="slack" :size="20" /></div>
         <div class="min-w-0 flex-1">
@@ -379,14 +486,17 @@ watch(
       </div>
     </article>
 
-    <article class="mt-4 max-w-2xl rounded-xl border border-[#091e4214] bg-white p-5">
+    <article v-if="!loading" class="mt-4 max-w-2xl rounded-xl border border-[#091e4214] bg-white p-5">
       <div class="flex items-start gap-3">
         <div class="rounded-lg bg-[#f4f5f7] p-2"><BrandIcon name="gitlab" :size="20" /></div>
         <div class="min-w-0 flex-1">
           <h2 class="font-medium text-[#172b4d]">GitLab</h2>
           <p class="mt-1 text-sm text-[#626f86]">Para equipos que tienen el código en GitLab, con el mismo enlace de issues.</p>
-          <p v-if="gitlabRepo" class="mt-3 text-sm text-[#2d7eb8]">https://gitlab.com/{{ gitlabRepo }}</p>
-          <button v-if="gitlabRepo" type="button" class="mt-3 text-sm text-red-600" @click="writeExtra({ gitlab: '' })">Desconectar</button>
+          <div v-if="gitlabConnected" class="mt-3">
+            <p class="text-sm text-[#2d7eb8]">https://gitlab.com/{{ status?.gitlab.repo || gitlabRepo }}</p>
+            <p class="mt-1 text-xs text-[#626f86]">Conectado</p>
+            <button type="button" class="mt-3 text-sm text-red-600" :disabled="busy" @click="removeGitlab">Desconectar</button>
+          </div>
           <button v-else type="button" class="btn-brand mt-3" :disabled="busy" @click="connectGitlab">Conectar GitLab</button>
         </div>
       </div>
@@ -404,14 +514,17 @@ watch(
       </div>
     </article>
 
-    <article class="mt-4 max-w-2xl rounded-xl border border-[#091e4214] bg-white p-5">
+    <article v-if="!loading" class="mt-4 max-w-2xl rounded-xl border border-[#091e4214] bg-white p-5">
       <div class="flex items-start gap-3">
         <div class="rounded-lg bg-[#f4f5f7] p-2"><BrandIcon name="discord" :size="20" /></div>
         <div class="min-w-0 flex-1">
           <h2 class="font-medium text-[#172b4d]">Discord</h2>
           <p class="mt-1 text-sm text-[#626f86]">Avisos del equipo en el canal que autorices.</p>
-          <p v-if="discordChannel" class="mt-3 text-sm">{{ discordChannel }}</p>
-          <button v-if="discordChannel" type="button" class="mt-3 text-sm text-red-600" @click="writeExtra({ discord: '' })">Desconectar</button>
+          <div v-if="discordConnected" class="mt-3">
+            <p class="text-sm">{{ status?.discord.channel || discordChannel || 'Canal autorizado' }}</p>
+            <p class="mt-1 text-xs text-[#626f86]">Conectado</p>
+            <button type="button" class="mt-3 text-sm text-red-600" :disabled="busy" @click="removeDiscord">Desconectar</button>
+          </div>
           <button v-else type="button" class="mt-3 rounded-lg bg-[#5865F2] px-3 py-1.5 text-sm font-medium text-white" :disabled="busy" @click="connectDiscord">Conectar Discord</button>
         </div>
       </div>

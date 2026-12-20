@@ -1,33 +1,44 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import BrandIcon from '@/components/brand/BrandIcon.vue'
+import { useAuthStore } from '@/stores/auth'
 import { useDevStore } from '@/stores/dev'
+import { useQuinListStore } from '@/stores/quinlist'
 
 const dev = useDevStore()
+const quinlist = useQuinListStore()
+const auth = useAuthStore()
 const access = ref('')
 const accessName = ref('')
 const copied = ref('')
 const probe = ref('')
 const probing = ref(false)
+const connecting = ref('')
+const notice = ref('')
+const noticeKind = ref<'info' | 'success' | 'error'>('info')
+const ready = ref(false)
 
 const origin = typeof window !== 'undefined' ? window.location.origin : ''
 const mcpUrl = `${origin}/api/dev/mcp`
+const authHeader = computed(() => (access.value ? `Bearer ${access.value}` : ''))
 
 const cursorConfig = computed(() => ({
-  url: mcpUrl,
-  headers: {
-    Authorization: 'Bearer ${env:QUINLIST_TOKEN}',
+  mcpServers: {
+    quinlist: {
+      url: mcpUrl,
+      headers: {
+        Authorization: authHeader.value || 'Bearer ql_…',
+      },
+    },
   },
 }))
 
 const cursorInstall = computed(() => {
-  const encoded = btoa(JSON.stringify(cursorConfig.value))
+  const encoded = btoa(JSON.stringify({
+    url: mcpUrl,
+    headers: { Authorization: authHeader.value },
+  }))
   return `https://cursor.com/install-mcp?name=quinlist&config=${encodeURIComponent(encoded)}`
-})
-
-const cursorDeeplink = computed(() => {
-  const encoded = btoa(JSON.stringify(cursorConfig.value))
-  return `cursor://anysphere.cursor-deeplink/mcp/install?name=quinlist&config=${encodeURIComponent(encoded)}`
 })
 
 const recentAgentWork = computed(() =>
@@ -52,40 +63,86 @@ const prompts = [
   },
 ]
 
+function setNotice(text: string, kind: 'info' | 'success' | 'error' = 'info') {
+  notice.value = text
+  noticeKind.value = kind
+}
+
+async function waitUntilReady() {
+  const started = Date.now()
+  while ((!quinlist.isReady || !quinlist.currentWorkspaceId || !auth.currentUserId) && Date.now() - started < 15000) {
+    await new Promise((resolve) => setTimeout(resolve, 150))
+  }
+  const usable = Boolean(quinlist.currentWorkspaceId && auth.currentUserId)
+  ready.value = true
+  if (!usable) setNotice('Todavía no carga tu espacio. Recarga la página y vuelve a conectar.', 'error')
+  return usable
+}
+
 async function ensureAccess(name: string) {
   if (access.value && accessName.value === name) return access.value
+  const usable = await waitUntilReady()
+  if (!usable) return ''
   const created = await dev.createToken(name)
-  access.value = created ?? ''
+  if (!created) {
+    setNotice(dev.error || 'No se pudo guardar el acceso del agente. Revisa que el SQL de desarrollo esté aplicado.', 'error')
+    return ''
+  }
+  access.value = created
   accessName.value = name
   return access.value
 }
 
 async function copy(label: string, value: string) {
-  await navigator.clipboard.writeText(value)
-  copied.value = label
-  setTimeout(() => {
-    if (copied.value === label) copied.value = ''
-  }, 1500)
+  try {
+    await navigator.clipboard.writeText(value)
+    copied.value = label
+    setTimeout(() => {
+      if (copied.value === label) copied.value = ''
+    }, 1500)
+  } catch {
+    copied.value = ''
+  }
 }
 
 async function connectCursor() {
-  const token = await ensureAccess('Cursor')
-  if (token) await copy('clave', token)
+  connecting.value = 'Cursor'
+  setNotice('Creando el acceso de Cursor…', 'info')
+  try {
+    const token = await ensureAccess('Cursor')
+    if (!token) return
+    await copy('clave', token)
+    setNotice('Acceso de Cursor creado. Ábrelo en Cursor y confirma que el encabezado dice Bearer y el código que empieza por ql_.', 'success')
+  } finally {
+    connecting.value = ''
+  }
+}
+
+function openCursorInstall() {
+  if (!access.value) return
   window.open(cursorInstall.value, '_blank', 'noopener')
 }
 
 async function connectClaude() {
-  const token = await ensureAccess('Claude')
-  if (!token) return
+  connecting.value = 'Claude'
+  setNotice('Creando el acceso de Claude…', 'info')
+  try {
+    const token = await ensureAccess('Claude')
+    if (!token) return
+    await copy('clave', token)
+    setNotice('Acceso de Claude creado. Sigue los pasos de abajo: URL del servidor y encabezado Authorization.', 'success')
+  } finally {
+    connecting.value = ''
+  }
+}
+
+function downloadClaudeConfig() {
+  if (!access.value) return
   const config = {
     mcpServers: {
       quinlist: {
-        command: 'node',
-        args: ['scripts/quinlist-mcp.mjs'],
-        env: {
-          QUINLIST_URL: origin,
-          QUINLIST_TOKEN: token,
-        },
+        command: 'npx',
+        args: ['-y', 'mcp-remote', mcpUrl, '--header', `Authorization: Bearer ${access.value}`],
       },
     },
   }
@@ -96,7 +153,6 @@ async function connectClaude() {
   link.download = 'quinlist-claude-mcp.json'
   link.click()
   URL.revokeObjectURL(url)
-  await copy('clave', token)
 }
 
 async function probeAgent() {
@@ -108,61 +164,139 @@ async function probeAgent() {
     const res = await fetch('/api/dev/v1/summary', { headers: { Authorization: `Bearer ${token}` } })
     const json = await res.json().catch(() => ({}))
     if (!res.ok) {
-      probe.value = `${dev.summaryText()}\n\nEl resumen local ya funciona. La API remota del agente responde cuando el servidor tiene la base de datos y el acceso guardado.`
+      setNotice(json.error || 'El servidor rechazó el acceso del agente.', 'error')
+      probe.value = json.error || 'No se pudo probar el agente.'
       return
     }
     probe.value = json.text || `Avance ${json.percent}%`
-  } catch {
-    probe.value = `${dev.summaryText()}\n\nEl resumen local ya funciona. Arranca el servidor con npm run billing para que Cursor y Claude hablen con la API.`
+    setNotice('El acceso del agente responde. Ya puedes usarlo en Cursor o Claude.', 'success')
+  } catch (error) {
+    const text = error instanceof Error ? error.message : 'No se pudo probar el agente.'
+    probe.value = text
+    setNotice(text, 'error')
   } finally {
     probing.value = false
   }
 }
+
+onMounted(() => {
+  void waitUntilReady()
+})
 </script>
 
 <template>
   <div>
     <h1 class="text-lg font-semibold">Agentes</h1>
     <p class="mt-2 max-w-2xl text-sm text-[#5c616b]">
-      Cursor y Claude pueden crear issues, mover tarjetas del tablero, leer la aplicación en la que trabajas y dejar notas en la bitácora. El acceso se crea al conectar, no hace falta inventar un token a mano.
+      Cursor y Claude se conectan con la URL del servidor y un acceso que QuinList crea por ti. No hace falta descargar el código del proyecto ni inventar una clave.
+    </p>
+
+    <div
+      v-if="!ready || connecting"
+      class="mt-4 flex max-w-2xl items-center gap-3 rounded-xl border border-[#d6e8f6] bg-[#eef6fc] px-4 py-3 text-sm text-[#172b4d]"
+    >
+      <span class="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-[#2d7eb8] border-t-transparent" />
+      <span>{{ connecting ? `Creando el acceso de ${connecting}…` : 'Cargando agentes…' }}</span>
+    </div>
+    <p
+      v-else-if="notice"
+      class="mt-4 max-w-2xl rounded-lg px-3 py-2 text-sm"
+      :class="noticeKind === 'error' ? 'bg-red-50 text-red-700' : noticeKind === 'success' ? 'bg-[#e8f6ee] text-[#1f7a4d]' : 'bg-[#eef6fc] text-[#172b4d]'"
+    >
+      {{ notice }}
     </p>
 
     <div class="mt-5 grid gap-4 lg:grid-cols-2">
       <article class="rounded-xl border border-[#091e4229] bg-white p-5">
         <h2 class="flex items-center gap-2 font-medium"><BrandIcon name="cursor" :size="18" /> Cursor</h2>
-        <ol class="mt-3 list-decimal space-y-1 pl-4 text-sm text-[#5c616b]">
+        <ol class="mt-3 list-decimal space-y-2 pl-4 text-sm text-[#5c616b]">
           <li>Pulsa Conectar Cursor. QuinList crea el acceso y lo copia.</li>
-          <li>Cursor abre la instalación del servidor, sin la clave dentro del enlace.</li>
-          <li>Guarda la clave como variable QUINLIST_TOKEN. El enlace de instalación no lleva la clave.</li>
+          <li>Pulsa Abrir instalación en Cursor.</li>
+          <li>En la ventana de Cursor, el encabezado Authorization debe decir <span class="font-mono text-xs text-[#172b4d]">Bearer ql_…</span>. Si ves <span class="font-mono text-xs">${env:QUINLIST_TOKEN}</span>, pega el acceso copiado.</li>
+          <li>Pulsa Install. Luego, en el chat, pide que use las herramientas de QuinList.</li>
         </ol>
         <div class="mt-4 flex flex-wrap gap-2">
-          <button type="button" class="rounded-md bg-[#2d7eb8] px-3 py-1.5 text-sm font-medium text-white" @click="connectCursor">
-            Conectar Cursor
+          <button
+            type="button"
+            class="rounded-md bg-[#2d7eb8] px-3 py-1.5 text-sm font-medium text-white disabled:opacity-60"
+            :disabled="Boolean(connecting) || !ready"
+            @click="connectCursor"
+          >
+            {{ connecting === 'Cursor' ? 'Creando acceso…' : 'Conectar Cursor' }}
           </button>
-          <a :href="cursorDeeplink" class="rounded-md border border-[#091e4229] px-3 py-1.5 text-sm">Abrir en la app</a>
+          <button
+            v-if="accessName === 'Cursor' && access"
+            type="button"
+            class="rounded-md border border-[#091e4229] px-3 py-1.5 text-sm"
+            @click="openCursorInstall"
+          >
+            Abrir instalación en Cursor
+          </button>
         </div>
       </article>
 
       <article class="rounded-xl border border-[#091e4229] bg-white p-5">
         <h2 class="flex items-center gap-2 font-medium"><BrandIcon name="claude" :size="18" /> Claude</h2>
-        <ol class="mt-3 list-decimal space-y-1 pl-4 text-sm text-[#5c616b]">
-          <li>Pulsa Conectar Claude. Se descarga la configuración y se copia el acceso.</li>
-          <li>En Claude Desktop abre Settings, Developer, Edit Config y deja el servidor quinlist.</li>
-          <li>Reinicia Claude. Ya puede trabajar issues, tableros y bitácora.</li>
+        <ol class="mt-3 list-decimal space-y-2 pl-4 text-sm text-[#5c616b]">
+          <li>Pulsa Conectar Claude. QuinList crea el acceso.</li>
+          <li>En Claude abre Settings, Connectors, Add custom connector.</li>
+          <li>Pega la URL del servidor: <span class="font-mono text-xs text-[#172b4d]">{{ mcpUrl }}</span></li>
+          <li>En Request headers agrega Authorization y el valor <span class="font-mono text-xs text-[#172b4d]">Bearer</span> seguido del acceso.</li>
+          <li>Guarda el conector. Ya puede leer issues, tableros y bitácora.</li>
         </ol>
-        <button type="button" class="mt-4 rounded-md bg-[#2d7eb8] px-3 py-1.5 text-sm font-medium text-white" @click="connectClaude">
-          Conectar Claude
-        </button>
+        <div class="mt-4 flex flex-wrap gap-2">
+          <button
+            type="button"
+            class="rounded-md bg-[#2d7eb8] px-3 py-1.5 text-sm font-medium text-white disabled:opacity-60"
+            :disabled="Boolean(connecting) || !ready"
+            @click="connectClaude"
+          >
+            {{ connecting === 'Claude' ? 'Creando acceso…' : 'Conectar Claude' }}
+          </button>
+          <button
+            v-if="accessName === 'Claude' && access"
+            type="button"
+            class="rounded-md border border-[#091e4229] px-3 py-1.5 text-sm"
+            @click="downloadClaudeConfig"
+          >
+            Descargar respaldo para Claude Desktop
+          </button>
+        </div>
+        <p class="mt-3 text-xs text-[#626f86]">
+          El archivo de respaldo es solo si tu Claude no muestra Request headers. Usa npx y no pide el código de QuinList.
+        </p>
       </article>
     </div>
 
-    <article v-if="access" class="mt-4 max-w-2xl rounded-xl border border-[#091e4229] bg-white p-4">
+    <article v-if="access" class="mt-4 max-w-3xl rounded-xl border border-[#091e4229] bg-white p-4">
       <p class="text-sm font-medium">Acceso de {{ accessName }} listo</p>
-      <p class="mt-1 text-xs text-[#626f86]">Se muestra una sola vez. Guárdalo en Cursor o Claude, no lo pegues en un chat público.</p>
-      <p class="mt-2 break-all rounded-md bg-[#172b4d] px-3 py-2 font-mono text-xs text-white">{{ access }}</p>
-      <button type="button" class="mt-2 text-sm text-[#2d7eb8]" @click="copy('clave', access)">
+      <p class="mt-1 text-xs text-[#626f86]">Se muestra una sola vez. Pégalo solo en Cursor o Claude.</p>
+
+      <p class="mt-3 text-xs font-medium text-[#626f86]">URL del servidor</p>
+      <p class="mt-1 break-all rounded-md bg-[#f4f5f7] px-3 py-2 font-mono text-xs text-[#172b4d]">{{ mcpUrl }}</p>
+      <button type="button" class="mt-1 text-sm text-[#2d7eb8]" @click="copy('url', mcpUrl)">
+        {{ copied === 'url' ? 'Copiado' : 'Copiar URL' }}
+      </button>
+
+      <p class="mt-3 text-xs font-medium text-[#626f86]">Encabezado Authorization</p>
+      <p class="mt-1 break-all rounded-md bg-[#172b4d] px-3 py-2 font-mono text-xs text-white">{{ authHeader }}</p>
+      <button type="button" class="mt-1 text-sm text-[#2d7eb8]" @click="copy('header', authHeader)">
+        {{ copied === 'header' ? 'Copiado' : 'Copiar encabezado' }}
+      </button>
+
+      <p class="mt-3 text-xs font-medium text-[#626f86]">Acceso</p>
+      <p class="mt-1 break-all rounded-md bg-[#172b4d] px-3 py-2 font-mono text-xs text-white">{{ access }}</p>
+      <button type="button" class="mt-1 text-sm text-[#2d7eb8]" @click="copy('clave', access)">
         {{ copied === 'clave' ? 'Copiado' : 'Copiar acceso' }}
       </button>
+
+      <details class="mt-4">
+        <summary class="cursor-pointer text-sm text-[#2d7eb8]">Ver la configuración de Cursor</summary>
+        <pre class="mt-2 overflow-x-auto rounded-md bg-[#f4f5f7] p-3 text-xs text-[#172b4d]">{{ JSON.stringify(cursorConfig, null, 2) }}</pre>
+        <button type="button" class="mt-2 text-sm text-[#2d7eb8]" @click="copy('config', JSON.stringify(cursorConfig, null, 2))">
+          {{ copied === 'config' ? 'Copiado' : 'Copiar configuración' }}
+        </button>
+      </details>
     </article>
 
     <div class="mt-6 max-w-2xl">
@@ -174,7 +308,6 @@ async function probeAgent() {
         <li>Comentar el trabajo hecho y pasar un issue a Hecho.</li>
         <li>Pedir un resumen para saber qué falta.</li>
       </ul>
-      <p class="mt-3 text-xs text-[#626f86]">Servidor MCP: {{ mcpUrl }}</p>
     </div>
 
     <div class="mt-6 grid gap-3 md:grid-cols-3">
@@ -188,7 +321,7 @@ async function probeAgent() {
     </div>
 
     <div class="mt-6 flex flex-wrap items-center gap-2">
-      <button type="button" class="rounded-md border border-[#091e4229] bg-white px-3 py-1.5 text-sm" :disabled="probing" @click="probeAgent">
+      <button type="button" class="rounded-md border border-[#091e4229] bg-white px-3 py-1.5 text-sm" :disabled="probing || !ready" @click="probeAgent">
         {{ probing ? 'Probando…' : 'Probar agente' }}
       </button>
       <p v-if="probe" class="text-sm text-[#5c616b] whitespace-pre-wrap">{{ probe }}</p>
