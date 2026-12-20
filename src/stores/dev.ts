@@ -55,6 +55,12 @@ function nowIso() {
   return new Date().toISOString()
 }
 
+function newTicketKey() {
+  const bytes = new Uint8Array(16)
+  crypto.getRandomValues(bytes)
+  return `qla_${[...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('')}`
+}
+
 export const useDevStore = defineStore('dev', () => {
   const teams = ref<DevTeam[]>([])
   const cycles = ref<DevCycle[]>([])
@@ -107,7 +113,7 @@ export const useDevStore = defineStore('dev', () => {
     teams.value = state.teams
     cycles.value = state.cycles
     projects.value = state.projects
-    applications.value = state.applications ?? []
+    applications.value = (state.applications ?? []).map((item) => ({ ...item, ticketKey: item.ticketKey ?? '' }))
     labels.value = state.labels
     issues.value = state.issues
     comments.value = state.comments
@@ -489,6 +495,7 @@ export const useDevStore = defineStore('dev', () => {
       description: description.trim(),
       color: colors[applications.value.length % colors.length]!,
       repo: repo.trim(),
+      ticketKey: newTicketKey(),
       createdBy: useAuthStore().currentUserId,
       createdAt: stamp,
       updatedAt: stamp,
@@ -496,6 +503,16 @@ export const useDevStore = defineStore('dev', () => {
     applications.value = [application, ...applications.value]
     await write('dev_applications', application.id, applicationRow(application))
     return application
+  }
+
+  async function ensureTicketKey(applicationId: string) {
+    const application = applications.value.find((item) => item.id === applicationId)
+    if (!application) return ''
+    if (application.ticketKey) return application.ticketKey
+    application.ticketKey = newTicketKey()
+    application.updatedAt = nowIso()
+    await write('dev_applications', application.id, applicationRow(application))
+    return application.ticketKey
   }
 
   async function createNote(input: {
@@ -738,6 +755,7 @@ export const useDevStore = defineStore('dev', () => {
     acceptReview,
     returnReview,
     createApplication,
+    ensureTicketKey,
     createNote,
     updateNote,
     deleteNote,

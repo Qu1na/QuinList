@@ -18,6 +18,14 @@ const notice = ref('')
 const noticeKind = ref<'info' | 'success' | 'error'>('info')
 const ready = ref(false)
 
+const activeAppLabel = computed(() => {
+  const application = dev.applications.find((item) => item.id === dev.activeApplicationId)
+  if (!application) return 'Ahora mismo no hay una aplicación elegida. El agente ve todo el espacio. Elige una aplicación para decirle en cuál trabajar.'
+  return application.repo
+    ? `Aplicación elegida: ${application.name}, desde GitHub (${application.repo}).`
+    : `Aplicación elegida: ${application.name}, local y sin GitHub.`
+})
+
 const origin = typeof window !== 'undefined' ? window.location.origin : ''
 const mcpUrl = `${origin}/api/dev/mcp`
 const authHeader = computed(() => (access.value ? `Bearer ${access.value}` : ''))
@@ -188,7 +196,10 @@ onMounted(() => {
   <div>
     <h1 class="text-lg font-semibold">Agentes</h1>
     <p class="mt-2 max-w-2xl text-sm text-[#5c616b]">
-      Cursor y Claude se conectan con la URL del servidor y un acceso que QuinList crea por ti. No hace falta descargar el código del proyecto ni inventar una clave.
+      Primero elige la aplicación en la barra de la izquierda. Después dile al agente qué quieres que haga en esa aplicación. Cursor y Claude se conectan con la URL del servidor y un acceso que QuinList crea por ti.
+    </p>
+    <p class="mt-3 max-w-2xl rounded-lg bg-[#eef6fc] px-3 py-2 text-sm text-[#172b4d]">
+      {{ activeAppLabel }}
     </p>
 
     <div

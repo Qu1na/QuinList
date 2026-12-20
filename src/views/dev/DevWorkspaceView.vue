@@ -10,6 +10,7 @@ import DevNotesPanel from '@/components/dev/DevNotesPanel.vue'
 import DevAppsPanel from '@/components/dev/DevAppsPanel.vue'
 import DevAutomationsPanel from '@/components/dev/DevAutomationsPanel.vue'
 import DevProjectsPanel from '@/components/dev/DevProjectsPanel.vue'
+import DevAppTicketMark from '@/components/dev/DevAppTicketMark.vue'
 import { useDevStore } from '@/stores/dev'
 import { useAuthStore } from '@/stores/auth'
 import { useQuinListStore } from '@/stores/quinlist'
@@ -178,7 +179,11 @@ async function copySummary() {
         <button type="button" class="mb-3 text-sm text-[#2d7eb8]" @click="router.push('/app/dev/issues')">← Issues</button>
         <div class="grid gap-5 lg:grid-cols-[minmax(0,1fr)_280px]">
           <section class="rounded-xl border border-[#091e4229] bg-white p-5">
-            <p class="text-xs font-semibold text-[#626f86]">{{ current.identifier }}</p>
+            <p class="flex items-center gap-2 text-xs font-semibold text-[#626f86]">
+              {{ current.identifier }}
+              <DevAppTicketMark :show="current.source === 'app'" />
+              <span v-if="current.source === 'app'" class="font-medium text-[#2d7eb8]">Desde la aplicación</span>
+            </p>
             <input
               class="mt-1 w-full text-xl font-semibold outline-none"
               :value="current.title"
@@ -381,6 +386,7 @@ async function copySummary() {
             @click="openIssue(issue)"
           >
             <span class="w-14 shrink-0 text-xs text-[#626f86]">{{ issue.identifier }}</span>
+            <DevAppTicketMark :show="issue.source === 'app'" />
             <span class="min-w-0 flex-1 truncate">{{ issue.title }}</span>
             <span class="hidden text-xs text-[#626f86] sm:inline">{{ DEV_PRIORITY_LABELS[issue.priority] }}</span>
             <span class="w-24 shrink-0 text-xs text-[#5c616b]">{{ DEV_STATUS_LABELS[issue.status] }}</span>
@@ -399,7 +405,10 @@ async function copySummary() {
               class="mb-2 w-full rounded-lg bg-white p-3 text-left shadow-sm"
               @click="openIssue(issue)"
             >
-              <p class="text-[11px] text-[#626f86]">{{ issue.identifier }}</p>
+              <p class="flex items-center gap-1 text-[11px] text-[#626f86]">
+                {{ issue.identifier }}
+                <DevAppTicketMark :show="issue.source === 'app'" />
+              </p>
               <p class="mt-1 text-sm">{{ issue.title }}</p>
             </button>
           </section>

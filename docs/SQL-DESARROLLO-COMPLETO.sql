@@ -46,6 +46,7 @@ CREATE TABLE IF NOT EXISTS dev_applications (
   description TEXT DEFAULT '',
   color TEXT NOT NULL DEFAULT '#2d7eb8',
   repo TEXT DEFAULT '',
+  ticket_key TEXT,
   created_by TEXT REFERENCES profiles(id),
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW(),
@@ -116,6 +117,10 @@ CREATE TABLE IF NOT EXISTS dev_issues (
 ALTER TABLE dev_issues ADD COLUMN IF NOT EXISTS application_id TEXT REFERENCES dev_applications(id) ON DELETE SET NULL;
 
 ALTER TABLE dev_projects ADD COLUMN IF NOT EXISTS application_id TEXT REFERENCES dev_applications(id) ON DELETE SET NULL;
+
+ALTER TABLE dev_applications ADD COLUMN IF NOT EXISTS ticket_key TEXT;
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_dev_applications_ticket_key ON dev_applications(ticket_key);
 
 CREATE TABLE IF NOT EXISTS dev_issue_comments (
   id TEXT PRIMARY KEY,

@@ -19,7 +19,7 @@ export type DevRelationKind = 'blocks' | 'blocked_by' | 'related' | 'duplicate'
 
 export type DevLinkKind = 'branch' | 'pull_request' | 'commit'
 
-export type DevSource = 'user' | 'cursor' | 'claude' | 'github' | 'api' | 'automation'
+export type DevSource = 'user' | 'cursor' | 'claude' | 'github' | 'api' | 'automation' | 'app'
 
 export type DevNoteStyle = 'pin-red' | 'pin-single' | 'tape-beige' | 'tape-blue' | 'tape-green'
 
@@ -154,6 +154,7 @@ export interface DevApplication {
   description: string
   color: string
   repo: string
+  ticketKey: string
   createdBy: string | null
   createdAt: string
   updatedAt: string

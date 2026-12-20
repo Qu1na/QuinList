@@ -66,7 +66,7 @@ const router = createRouter({
         { path: 'dev/automations', name: 'dev-automations', component: () => import('../views/dev/DevWorkspaceView.vue'), meta: { devSection: 'automations' } },
         { path: 'dev/boards', name: 'dev-boards', component: () => import('../views/dev/DevWorkspaceView.vue'), meta: { devSection: 'boards' } },
         { path: 'dev/cycles', name: 'dev-cycles', component: () => import('../views/dev/DevWorkspaceView.vue'), meta: { devSection: 'cycles' } },
-        { path: 'dev/projects', name: 'dev-projects', component: () => import('../views/dev/DevWorkspaceView.vue'), meta: { devSection: 'projects' } },
+        { path: 'dev/projects', redirect: '/app/dev/apps' },
         { path: 'dev/github', redirect: '/app/dev/connections' },
         { path: 'dev/connections', name: 'dev-connections', component: () => import('../views/dev/DevWorkspaceView.vue'), meta: { devSection: 'connections' } },
         { path: 'dev/agents', name: 'dev-agents', component: () => import('../views/dev/DevWorkspaceView.vue'), meta: { devSection: 'agents' } },

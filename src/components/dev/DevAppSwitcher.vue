@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowLeftRight, Check, LayoutGrid, Settings2 } from '@lucide/vue'
+import DevAppMark from '@/components/dev/DevAppMark.vue'
 import { useDevStore } from '@/stores/dev'
 import type { DevApplication } from '@/types/dev'
 
@@ -15,15 +16,10 @@ const panelStyle = ref<Record<string, string>>({})
 const active = computed(() => dev.applications.find((item) => item.id === dev.activeApplicationId) ?? null)
 
 const currentName = computed(() => active.value?.name ?? 'Todas')
-const currentHint = computed(() => active.value?.repo || (active.value ? 'Sin repositorio' : 'Todo el espacio'))
-const currentColor = computed(() => active.value?.color ?? '#2d7eb8')
-const currentMark = computed(() => markOf(active.value?.name ?? 'Todas'))
-
-function markOf(name: string) {
-  const parts = name.trim().split(/\s+/).filter(Boolean)
-  if (parts.length >= 2) return `${parts[0]![0] ?? ''}${parts[1]![0] ?? ''}`.toUpperCase()
-  return name.trim().slice(0, 2).toUpperCase() || 'QL'
-}
+const currentHint = computed(() => {
+  if (!active.value) return 'Todo el espacio'
+  return active.value.repo ? `GitHub · ${active.value.repo}` : 'Local, sin GitHub'
+})
 
 function openCount(applicationId: string | null) {
   return dev.issues.filter((issue) => {
@@ -98,7 +94,7 @@ onUnmounted(() => {
 })
 
 function appMeta(application: DevApplication) {
-  return application.repo || application.description || 'Sin repositorio'
+  return application.repo ? `GitHub · ${application.repo}` : 'Local, sin GitHub'
 }
 </script>
 
@@ -113,12 +109,12 @@ function appMeta(application: DevApplication) {
       @click.stop="toggle"
     >
       <span
-        class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[11px] font-bold text-white shadow-sm"
-        :style="{ background: currentColor }"
+        v-if="!active"
+        class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#2d7eb8] text-white shadow-sm"
       >
-        <LayoutGrid v-if="!active" :size="16" />
-        <template v-else>{{ currentMark }}</template>
+        <LayoutGrid :size="16" />
       </span>
+      <DevAppMark v-else :repo="active.repo" :color="active.color" :size="16" />
       <span class="min-w-0 flex-1">
         <span class="block truncate text-sm font-semibold text-[#172b4d]">{{ currentName }}</span>
         <span class="block truncate text-[11px] text-[#626f86]">{{ currentHint }}</span>
@@ -171,12 +167,7 @@ function appMeta(application: DevApplication) {
             :aria-selected="dev.activeApplicationId === application.id"
             @click="choose(application.id)"
           >
-            <span
-              class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[11px] font-bold text-white"
-              :style="{ background: application.color }"
-            >
-              {{ markOf(application.name) }}
-            </span>
+            <DevAppMark :repo="application.repo" :color="application.color" :size="16" />
             <span class="min-w-0 flex-1">
               <span class="block truncate text-sm font-medium text-[#172b4d]">{{ application.name }}</span>
               <span class="block truncate text-[11px] text-[#626f86]">{{ appMeta(application) }} · {{ openCount(application.id) }} abiertos</span>

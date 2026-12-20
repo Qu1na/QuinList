@@ -120,6 +120,7 @@ function publicIssue(row) {
     assigneeId: row.assignee_id,
     projectId: row.project_id,
     applicationId: row.application_id || null,
+    source: row.source || 'user',
     cycleId: row.cycle_id,
     parentId: row.parent_id,
     estimate: row.estimate,
@@ -623,6 +624,22 @@ export function registerDevWebhook(app, express) {
   })
 }
 
+const ticketHits = new Map()
+function allowTicket(key, limit, windowMs) {
+  const now = Date.now()
+  const entry = ticketHits.get(key)
+  if (!entry || entry.reset <= now) {
+    ticketHits.set(key, { count: 1, reset: now + windowMs })
+    return true
+  }
+  entry.count += 1
+  return entry.count <= limit
+}
+
+function cleanTicket(value, max) {
+  return String(value || '').replace(/\s+/g, ' ').trim().slice(0, max)
+}
+
 export function registerDevRoutes(app) {
   app.use('/api/dev', (req, res, next) => {
     res.setHeader('Access-Control-Allow-Origin', '*')
@@ -630,6 +647,50 @@ export function registerDevRoutes(app) {
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, OPTIONS')
     if (req.method === 'OPTIONS') return res.sendStatus(204)
     next()
+  })
+
+  app.post('/api/dev/tickets', async (req, res) => {
+    const body = req.body && typeof req.body === 'object' ? req.body : {}
+    const header = String(req.get('authorization') || '')
+    const key = cleanTicket(body.key || (header.startsWith('Bearer ') ? header.slice(7) : ''), 80)
+    const ip = String(req.ip || req.get('x-forwarded-for') || 'unknown')
+    if (!/^qla_[a-f0-9]{32}$/.test(key)) return res.status(400).json({ error: 'Clave de aplicación inválida.' })
+    if (!allowTicket(`ip:${ip}`, 12, 10 * 60_000)) return res.status(429).json({ error: 'Llegaron muchos tickets. Intenta en unos minutos.' })
+    if (!allowTicket(`key:${key}`, 120, 10 * 60_000)) return res.status(429).json({ error: 'Esta aplicación recibió demasiados tickets. Intenta luego.' })
+    if (cleanTicket(body.website, 200)) return res.status(201).json({ ok: true })
+
+    const title = cleanTicket(body.title || body.subject, 140)
+    const message = String(body.message || body.description || '').trim().slice(0, 5000)
+    const name = cleanTicket(body.name, 120)
+    const email = cleanTicket(body.email, 254).toLowerCase()
+    const pageUrl = cleanTicket(body.pageUrl, 500)
+    const priorityRaw = cleanTicket(body.priority, 20).toLowerCase()
+    const priority = ['urgent', 'high', 'medium', 'low', 'none'].includes(priorityRaw) ? priorityRaw : 'medium'
+    if (!title && message.length < 5) return res.status(422).json({ error: 'El ticket necesita un título o un mensaje.' })
+
+    try {
+      const db = getServerDb()
+      const { data: application, error } = await db.from('dev_applications').select('*').eq('ticket_key', key).maybeSingle()
+      if (error) return res.status(503).json({ error: 'Ejecuta docs/SQL-DESARROLLO-COMPLETO.sql para activar los tickets de aplicación.' })
+      if (!application) return res.status(404).json({ error: 'No hay una aplicación con esa clave.' })
+      const lines = [message]
+      if (name || email || pageUrl) lines.push('', '— Datos del ticket —')
+      if (name) lines.push(`Nombre: ${name}`)
+      if (email) lines.push(`Correo: ${email}`)
+      if (pageUrl) lines.push(`Página: ${pageUrl}`)
+      lines.push(`Aplicación: ${application.name}`)
+      const issue = await createIssue(application.workspace_id, {
+        title: title || message.split('\n')[0].slice(0, 90),
+        description: lines.join('\n'),
+        status: 'triage',
+        priority,
+        applicationId: application.id,
+      }, 'app')
+      await notifySlack(application.workspace_id, `Ticket de ${application.name}: ${issue.identifier} ${issue.title}`)
+      return res.status(201).json({ ok: true, identifier: issue.identifier, id: issue.id })
+    } catch (err) {
+      return res.status(500).json({ error: err instanceof Error ? err.message : 'No se pudo registrar el ticket.' })
+    }
   })
 
   app.post('/api/dev/github/connect', async (req, res) => {
@@ -1276,7 +1337,7 @@ function mcpTools() {
     },
     {
       name: 'create_issue',
-      description: 'Crea un issue. Úsalo para armar el plan de un programa.',
+      description: 'Crea un issue dentro de una aplicación. Pasa applicationId para que el trabajo quede en esa aplicación.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -1333,7 +1394,7 @@ function mcpTools() {
       },
     },
     { name: 'workspace_summary', description: 'Devuelve avance, porcentaje y pendientes.', inputSchema: { type: 'object', properties: {} } },
-    { name: 'list_applications', description: 'Lista las aplicaciones del espacio.', inputSchema: { type: 'object', properties: {} } },
+    { name: 'list_applications', description: 'Lista las aplicaciones del espacio. La aplicación es el proyecto de trabajo. Si repo está vacío, es local. Si tiene repo, viene de GitHub.', inputSchema: { type: 'object', properties: {} } },
     {
       name: 'list_notes',
       description: 'Lee la bitácora del equipo.',

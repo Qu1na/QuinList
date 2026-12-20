@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { useDevStore } from '@/stores/dev'
 import { useAuthStore } from '@/stores/auth'
 import { useQuinListStore } from '@/stores/quinlist'
+import DevAppTicketMark from '@/components/dev/DevAppTicketMark.vue'
 import { DEV_PRIORITY_LABELS, DEV_STATUS_LABELS, type DevIssue } from '@/types/dev'
 import { isOpenStatus, priorityRank } from '@/utils/devIssues'
 
@@ -155,6 +156,7 @@ const empty = computed(
           @click="router.push(`/app/dev/issues/${issue.identifier}`)"
         >
           <span class="w-14 shrink-0 text-xs text-[#626f86]">{{ issue.identifier }}</span>
+          <DevAppTicketMark :show="issue.source === 'app'" />
           <span class="min-w-0 flex-1 truncate">{{ issue.title }}</span>
           <span class="hidden text-xs text-[#626f86] sm:inline">{{ DEV_PRIORITY_LABELS[issue.priority] }}</span>
           <span class="w-24 shrink-0 text-xs text-[#5c616b]">{{ DEV_STATUS_LABELS[issue.status] }}</span>
@@ -190,7 +192,7 @@ const empty = computed(
             v-else
             type="button"
             class="ml-auto text-sm text-[#2d7eb8]"
-            @click="router.push('/app/dev/projects')"
+            @click="router.push('/app/dev/apps')"
           >
             Ver proyecto
           </button>
