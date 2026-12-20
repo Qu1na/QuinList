@@ -20,6 +20,7 @@ import { useUiStore } from '@/stores/ui'
 import { useBoardPresenceStore } from '@/stores/boardPresence'
 import { useBoardDriveStore } from '@/stores/boardDrive'
 import { useBoardChatStore } from '@/stores/boardChat'
+import { useWorkModeStore } from '@/stores/workMode'
 import { canEdit, canManageMembers } from '@/utils/permissions'
 import {
   BOARD_BACKGROUNDS,
@@ -38,6 +39,12 @@ const drive = useBoardDriveStore()
 const router = useRouter()
 const route = useRoute()
 const boardChat = useBoardChatStore()
+const workMode = useWorkModeStore()
+
+function leaveBoard() {
+  const fromDev = sessionStorage.getItem('quinlist_board_from') === 'dev'
+  void router.push(workMode.isDeveloper || fromDev ? '/app/dev/boards' : { name: 'home' })
+}
 
 const showMessages = computed(() => route.query.view === 'messages')
 
@@ -156,7 +163,7 @@ onUnmounted(() => document.removeEventListener('click', onClickOutside))
   <div v-if="board" class="flex shrink-0 items-center gap-2 px-4 py-2">
     <button
       class="rounded px-3 py-1.5 text-lg font-bold text-white hover:bg-white/20"
-      @click="router.push({ name: 'home' })"
+      @click="leaveBoard"
     >
       {{ board.title }}
     </button>

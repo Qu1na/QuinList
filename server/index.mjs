@@ -14,6 +14,7 @@ import {
   userFromAccessToken,
 } from './matu.mjs'
 import { registerWidgetRoutes } from './widget.mjs'
+import { registerDevRoutes, registerDevWebhook } from './dev.mjs'
 
 const PORT = Number(process.env.BILLING_PORT || 4012)
 const DEFAULT_VIP_CENTS = 700
@@ -154,6 +155,8 @@ app.get('/api/billing/offer', async (_req, res) => {
   })
 })
 
+registerDevWebhook(app, express)
+
 app.post('/api/billing/webhook', express.raw({ type: 'application/json' }), async (req, res) => {
   let event
   try {
@@ -185,6 +188,7 @@ app.post('/api/billing/webhook', express.raw({ type: 'application/json' }), asyn
 })
 
 app.use(express.json({ limit: '100kb' }))
+registerDevRoutes(app)
 
 app.post('/api/billing/checkout', async (req, res) => {
   const user = await requireUser(req, res)

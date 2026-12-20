@@ -18,7 +18,7 @@ const groups = marketingGroups.map((g) => ({ ...g, pages: pagesOfKind(g.kind) })
             <span class="ql-display text-[18px] font-semibold text-[#101214]">QuinList</span>
           </RouterLink>
           <p class="mt-4 max-w-xs text-[14px] leading-relaxed text-[#42526e]">
-            Gestión de proyectos y finanzas para empresas. Hecho en {{ PRODUCT.country }} para Latinoamérica.
+            Proyectos, finanzas e issues para equipos de desarrollo. Hecho en {{ PRODUCT.country }} para Latinoamérica.
           </p>
           <a :href="`mailto:${PRODUCT.email}`" class="ql-link mt-4 text-[14px]">{{ PRODUCT.email }}</a>
         </div>

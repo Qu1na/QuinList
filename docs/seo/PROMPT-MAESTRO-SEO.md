@@ -16,8 +16,8 @@ equivalente en español.
 
 PRODUCTO (fuente única de verdad: no inventes funciones, precios ni clientes)
 - Nombre: QuinList. Empresa: MatuByte S.A.S., Colombia. Sitio: https://quinlist.matubyte.com
-- Qué es: software de gestión de proyectos en la nube, 100% en español, para equipos y empresas de
-  Latinoamérica.
+- Qué es: software de gestión de proyectos y de trabajo de software en la nube, 100% en español, para
+  equipos y empresas de Latinoamérica. Cada cuenta elige vista de proyectos o vista de desarrollo.
 - Problema que resuelve: equipos que gestionan proyectos en Excel, cuadernos, grupos de WhatsApp y
   carpetas de Google Drive: versiones duplicadas, tareas perdidas, archivos regados y presupuesto que
   se descubre al final.
@@ -37,9 +37,12 @@ PRODUCTO (fuente única de verdad: no inventes funciones, precios ni clientes)
   * Asistente de IA (solo VIP) con contexto de los tableros y proyectos del espacio de trabajo.
   * Integraciones por tablero: avisos a Slack y webhook personalizado (Zapier, Make, n8n) cuando una
     tarjeta se mueve o recibe un comentario; exportación de fechas límite a archivo .ics.
+  * Vista de desarrollo: issues con identificador (QL-12), estados, prioridad, ciclos, triage,
+    sub-issues, relaciones, resumen con porcentaje, token MCP para Cursor y Claude, conexión con
+    GitHub (rama, pull request, merge y checks fallidos) y avisos a Slack.
 - NO tiene (no lo prometas): app nativa en tiendas, facturación electrónica, contabilidad formal,
-  control de horas/timesheets, sincronización con Google Calendar o GitHub, importador automático
-  desde Trello o Excel, reglas de automatización configurables por el usuario.
+  revisión de diffs de GitHub dentro de QuinList, sincronización bidireccional con GitHub Issues,
+  sesiones de código en la nube, importador automático desde Trello, Excel, Jira o Linear.
 - Precios: Gratis para siempre (1 tablero + 1 proyecto, sin tarjeta). VIP 7 USD/mes (tableros y
   proyectos ilimitados + asistente de IA). Cobro en pesos colombianos a la tasa del día con Landa Pay.
   Sin contrato de permanencia.

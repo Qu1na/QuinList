@@ -240,7 +240,10 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="workspace-desktop projects-page flex min-h-full w-full flex-col">
+  <div
+    class="workspace-desktop projects-page flex h-full min-h-0 w-full flex-col overflow-hidden"
+    @contextmenu="onDesktopContextMenu"
+  >
     <!-- Barra superior -->
     <header class="shrink-0 border-b border-[#091e4214] bg-white px-6 py-4 lg:px-10">
       <div class="flex flex-wrap items-center justify-between gap-4">
@@ -310,7 +313,7 @@ onUnmounted(() => {
 
     <!-- Escritorio -->
     <div
-      class="workspace-desktop__canvas min-h-0 flex-1 overflow-auto px-6 py-8 lg:px-10"
+      class="workspace-desktop__canvas min-h-0 flex-1 overflow-y-auto px-6 py-8 lg:px-10"
       @click="onDesktopClick"
       @contextmenu="onDesktopContextMenu"
     >

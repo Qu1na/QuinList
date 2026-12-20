@@ -18,6 +18,8 @@ import AppWindow from '@/components/ui/AppWindow.vue'
 import { useProjectsStore } from '@/stores/projects'
 import { isProjectsModuleVisible } from '@/config/features'
 import { searchGlobally, groupLabel, type GlobalSearchResult } from '@/utils/globalSearch'
+import { useWorkModeStore } from '@/stores/workMode'
+import { CodeXml, LayoutGrid as LayoutGridIcon } from '@lucide/vue'
 
 defineOptions({ inheritAttrs: false })
 
@@ -33,6 +35,20 @@ const billing = useBillingStore()
 const boardShare = useBoardShareStore()
 const presence = useBoardPresenceStore()
 const projectsStore = useProjectsStore()
+const workMode = useWorkModeStore()
+
+const inDevView = computed(() => route.path.startsWith('/app/dev'))
+
+async function switchWorkMode() {
+  showAccountMenu.value = false
+  if (inDevView.value) {
+    await workMode.choose('classic')
+    await router.push('/app')
+    return
+  }
+  await workMode.choose('developer')
+  await router.push('/app/dev')
+}
 
 const projectsVisible = computed(() => isProjectsModuleVisible())
 
@@ -182,7 +198,7 @@ onUnmounted(() => {
   >
     <button
       class="flex items-center gap-2 rounded px-2 py-1.5 transition-colors hover:bg-white/20"
-      @click="router.push({ name: 'home' })"
+      @click="router.push(inDevView ? '/app/dev' : { name: 'home' })"
     >
       <AppLogo size="sm" />
     </button>
@@ -238,6 +254,16 @@ onUnmounted(() => {
     </div>
 
     <div class="ml-auto flex items-center gap-2">
+      <button
+        type="button"
+        class="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-1.5 text-sm font-medium hover:bg-white/30"
+        @click="switchWorkMode"
+      >
+        <CodeXml v-if="!inDevView" :size="15" />
+        <LayoutGridIcon v-else :size="15" />
+        {{ inDevView ? 'Proyectos' : 'Desarrollo' }}
+      </button>
+
       <RouterLink
         to="/app/planes"
         class="hidden sm:inline-flex"
@@ -372,6 +398,13 @@ onUnmounted(() => {
           >
             Perfil y visibilidad
           </RouterLink>
+          <button
+            type="button"
+            class="flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-[#172b4d] hover:bg-[#091e420a]"
+            @click="switchWorkMode"
+          >
+            {{ inDevView ? 'Ir a proyectos y tableros' : 'Ir a desarrollo' }}
+          </button>
           <RouterLink
             v-if="projectsVisible"
             to="/app/projects"

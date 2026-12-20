@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { Mail, Pencil, Calendar, LayoutGrid, Shield, Loader2 } from '@lucide/vue'
 import { useAuthStore } from '@/stores/auth'
@@ -13,12 +13,17 @@ import { INTEGRATION_META } from '@/utils/integrations'
 import type { IntegrationType } from '@/utils/integrations'
 import AccountShell from '@/components/layout/AccountShell.vue'
 import { useBillingStore } from '@/stores/billing'
+import { useWorkModeStore } from '@/stores/workMode'
 
 const auth = useAuthStore()
 const store = useQuinListStore()
 const integrations = useIntegrationsStore()
 const billing = useBillingStore()
+const workMode = useWorkModeStore()
 const router = useRouter()
+onMounted(() => {
+  void workMode.init()
+})
 
 const editing = ref(false)
 const name = ref(auth.currentUser?.name ?? '')
@@ -97,6 +102,29 @@ function openIntegrations() {
 <template>
   <AccountShell>
     <div class="space-y-4">
+      <section class="overflow-hidden rounded-xl border border-[#091e4214] bg-white shadow-sm">
+        <div class="border-b border-[#091e4214] px-5 py-3">
+          <h2 class="text-sm font-semibold text-[#172b4d]">Vista de trabajo</h2>
+        </div>
+        <div class="flex flex-wrap gap-2 px-5 py-4">
+          <button
+            type="button"
+            class="rounded-lg border px-3 py-2 text-sm"
+            :class="!workMode.isDeveloper ? 'border-[#2d7eb8] bg-[#eef6fc]' : 'border-[#091e4214]'"
+            @click="workMode.choose('classic')"
+          >
+            Proyectos y tableros
+          </button>
+          <button
+            type="button"
+            class="rounded-lg border px-3 py-2 text-sm"
+            :class="workMode.isDeveloper ? 'border-[#2d7eb8] bg-[#eef6fc]' : 'border-[#091e4214]'"
+            @click="workMode.choose('developer'); router.push('/app/dev')"
+          >
+            Desarrollo
+          </button>
+        </div>
+      </section>
       <!-- Perfil -->
       <section class="overflow-hidden rounded-xl border border-[#091e4214] bg-white shadow-sm">
         <div class="flex items-center justify-between border-b border-[#091e4214] px-5 py-3">

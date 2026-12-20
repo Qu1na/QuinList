@@ -1,0 +1,16 @@
+{
+  "lang": "es",
+  "speed": 1.08,
+  "lines": [
+    { "id": "l1-hook", "text": "¿Cuál de estos es el presupuesto bueno?" },
+    { "id": "l2-caos", "text": "Tu proyecto no está perdido. Está regado: un Excel, un chat, un cuaderno… y una carpeta que nadie se atreve a borrar." },
+    { "id": "l3-giro", "text": "Ahora, todo en un solo lugar." },
+    { "id": "l4-kanban", "text": "Arrastras la tarea, y todo el equipo ve en qué va." },
+    { "id": "l5-gantt", "text": "El cronograma completo, con hitos." },
+    { "id": "l6-finanzas", "text": "Y aquí está lo que Trello no te muestra: cuánto entró, cuánto salió… y si este proyecto te está dejando plata." },
+    { "id": "l7-riesgos", "text": "Si una tarea se vence, QuinList la marca como riesgo, antes de que explote." },
+    { "id": "l8-salud", "text": "Y la salud del proyecto, de un vistazo." },
+    { "id": "l9-cta", "text": "QuinList. Gratis para siempre, sin tarjeta. Arma tu primer proyecto hoy." }
+  ],
+  "bgm": { "mode": "retrieve", "query": "upbeat minimal house groove, confident and modern, 120 bpm, punchy drop" }
+}

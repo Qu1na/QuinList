@@ -55,7 +55,7 @@ export interface MarketingPage {
   hub?: boolean
 }
 
-export const CONTENT_UPDATED = '2026-11-13'
+export const CONTENT_UPDATED = '2026-12-20'
 
 export const PRODUCT = {
   name: 'QuinList',
@@ -68,7 +68,7 @@ export const PRODUCT = {
   freeProjects: 1,
   currencies: ['COP', 'USD', 'MXN', 'PEN', 'CLP', 'ARS', 'BRL', 'EUR', 'GBP'],
   oneLiner:
-    'QuinList es un software de gestión de proyectos y finanzas para empresas, hecho en Colombia para equipos de Latinoamérica: une tareas, tableros Kanban, cronograma Gantt, presupuesto y rentabilidad, hitos, riesgos, chat de equipo y asistente de IA en un solo lugar.',
+    'QuinList es un software de gestión de proyectos y de trabajo de software, hecho en Colombia para equipos de Latinoamérica: une tableros, presupuesto, issues, ciclos, GitHub, Cursor, Claude y chat en un solo lugar.',
 } as const
 
 /* ------------------------------------------------------------------ */
@@ -906,51 +906,51 @@ export const marketingPages: MarketingPage[] = [
     path: '/gestion-de-proyectos-de-software',
     kind: 'industria',
     navLabel: 'Equipos de software',
-    title: 'Gestión de proyectos de software y desarrollo | QuinList',
+    title: 'Software para equipos de desarrollo e issues | QuinList',
     description:
-      'Organiza sprints, incidencias y lanzamientos de tu equipo de desarrollo: Kanban, releases, OKRs y webhooks a Slack. Empieza gratis.',
+      'Issues, ciclos, GitHub, Cursor y Claude para equipos de software. La vista de proyectos y presupuesto sigue disponible. Empieza gratis.',
     keywords: [
       'gestión de proyectos de software',
       'software para equipos de desarrollo',
-      'gestión de sprints',
-      'herramienta scrum',
-      'seguimiento de incidencias',
+      'gestión de issues',
+      'alternativa a linear',
+      'seguimiento de pull requests',
     ],
     eyebrow: 'Equipos de software',
-    h1: 'Gestión de proyectos de software para equipos de desarrollo',
+    h1: 'Issues, ciclos y GitHub para equipos de desarrollo',
     intro:
-      'Sprints, incidencias, lanzamientos y objetivos en una sola herramienta. QuinList le da a tu equipo de desarrollo un tablero ágil y a la dirección una vista clara de fechas, riesgos y presupuesto.',
-    highlights: ['Kanban para sprints', 'Incidencias y lanzamientos', 'OKRs del equipo', 'Webhooks a Slack'],
+      'Si programas, QuinList abre una vista de desarrollo: issues con identificador, ciclos, triage y enlace con ramas y pull requests. La vista de proyectos, clientes y presupuesto sigue ahí para el resto del equipo.',
+    highlights: ['Issues QL-12', 'Ciclos', 'GitHub y PRs', 'Cursor y Claude'],
     sections: [
       {
-        heading: 'Cómo lo usa un equipo de desarrollo',
+        heading: 'Cómo trabaja un equipo de software',
         bullets: [
-          'Tablero por sprint con columnas Backlog, En curso, Revisión y Hecho',
-          'Prioridad, etiquetas (frontend, backend, UX) y checklist en cada tarjeta',
-          'Módulo de incidencias para registrar errores y solicitudes',
-          'Módulo de lanzamientos para planear versiones',
-          'OKRs trimestrales para alinear el trabajo con los objetivos',
-          'Avisos a Slack o webhooks cuando una tarjeta cambia de columna',
+          'Issues con estado, prioridad, responsable, estimación y sub-issues',
+          'Ciclos con fecha de inicio y cierre; lo abierto vuelve al backlog',
+          'Triage para lo que entra desde GitHub o desde un agente',
+          'Ramas y pull requests enlazados cuando mencionan el identificador',
+          'Cursor y Claude pueden crear issues, comentar y marcarlos como hechos',
+          'Avisos a Slack cuando un issue cambia o fallan los checks',
         ],
       },
       {
         heading: 'Para clientes y software a la medida',
         body: [
-          'Si desarrollas software para clientes, crea un proyecto por contrato con hitos, entregables con aprobación, presupuesto y rentabilidad. El cliente puede ver el avance con un enlace público de solo lectura.',
+          'Si desarrollas software para clientes, la vista de proyectos sigue disponible: hitos, entregables, presupuesto y un enlace público de solo lectura.',
         ],
       },
     ],
     faqs: [
       {
-        q: '¿Sirve para trabajar con Scrum?',
-        a: 'Sí. Puedes armar un tablero por sprint con tus columnas, prioridades y etiquetas, y usar los OKRs para los objetivos del trimestre.',
+        q: '¿Puedo seguir usando tableros y proyectos?',
+        a: 'Sí. Cada cuenta elige la vista de proyectos o la de desarrollo, y puede cambiarla en Configuración.',
       },
       {
         q: '¿Se integra con GitHub?',
-        a: 'Hoy no hay sincronización con GitHub. Puedes enviar los eventos del tablero a Slack o a cualquier URL con webhooks y conectarlos con n8n, Make o Zapier.',
+        a: 'Sí. Conectas un repositorio con un token. Si la rama o el PR menciona el identificador, QuinList lo enlaza y actualiza el estado al abrir o fusionar el pull request.',
       },
     ],
-    related: ['/tablero-kanban-online', '/automatizacion-de-proyectos', '/guias/que-es-la-metodologia-kanban'],
+    related: ['/alternativa-a-linear', '/integracion-github-issues', '/agentes-cursor-claude'],
     updated: U,
   },
   {
@@ -1907,6 +1907,105 @@ export const marketingPages: MarketingPage[] = [
   },
 
   /* ---------------------------- Precios ---------------------------- */
+  {
+    path: '/alternativa-a-linear',
+    kind: 'comparativa',
+    navLabel: 'Alternativa a Linear',
+    title: 'Alternativa a Linear en español | QuinList',
+    description:
+      'QuinList ofrece issues, ciclos y conexión con GitHub, Cursor y Claude, y mantiene proyectos, presupuesto y tableros para el resto del equipo.',
+    keywords: ['alternativa a linear', 'linear en español', 'gestor de issues', 'software como linear'],
+    eyebrow: 'Comparativa · Linear',
+    h1: 'Una alternativa a Linear que también gestiona el proyecto',
+    intro:
+      'Linear popularizó los issues rápidos para equipos de software. QuinList toma ese flujo —identificador, ciclos, triage y teclado— y lo une con la gestión de proyectos, clientes y presupuesto que muchos equipos en Latinoamérica también necesitan.',
+    highlights: ['Issues y ciclos', 'GitHub', 'Agentes de IA', 'Proyectos y finanzas'],
+    sections: [
+      {
+        heading: 'Qué hace la vista de desarrollo',
+        bullets: [
+          'Bandeja, mis issues y lista o tablero',
+          'Detalle con comentarios, actividad, sub-issues y relaciones',
+          'Resumen con porcentaje de avance para pegarlo en Cursor o Claude',
+        ],
+      },
+    ],
+    faqs: [
+      {
+        q: '¿QuinList reemplaza Linear?',
+        a: 'Cubre el flujo diario de issues, ciclos, GitHub y agentes. Linear sigue siendo más profundo en revisión de diffs y en su ecosistema de agentes. QuinList suma proyectos, presupuesto y una vista para quien no programa.',
+      },
+    ],
+    related: ['/gestion-de-proyectos-de-software', '/integracion-github-issues', '/precios'],
+    updated: U,
+    disclaimer: 'Linear es una marca de Linear Orbit, Inc. QuinList no está afiliado a Linear.',
+  },
+  {
+    path: '/integracion-github-issues',
+    kind: 'solucion',
+    navLabel: 'GitHub e issues',
+    title: 'Conectar GitHub con issues y pull requests | QuinList',
+    description:
+      'Enlaza ramas y pull requests a issues de QuinList. Al abrir un PR el issue pasa a revisión; al fusionarlo, queda hecho.',
+    keywords: ['integración github issues', 'vincular pull request', 'seguimiento de ramas', 'github y gestión de tareas'],
+    eyebrow: 'Solución · GitHub',
+    h1: 'Cada rama y cada PR, unidos a su issue',
+    intro:
+      'Conecta el repositorio con un token. Si el nombre de la rama, el título o la descripción mencionan QL-12, QuinList enlaza ese trabajo y actualiza el estado.',
+    highlights: ['Ramas', 'Pull requests', 'Checks fallidos', 'Slack'],
+    sections: [
+      {
+        heading: 'Qué se actualiza solo',
+        bullets: [
+          'Una rama nueva con el identificador pasa el issue a En curso',
+          'Un pull request abierto lo pasa a En revisión',
+          'Un merge lo marca como Hecho',
+          'Si los checks fallan, el issue y Slack lo muestran',
+        ],
+      },
+    ],
+    faqs: [
+      {
+        q: '¿Necesito una GitHub App?',
+        a: 'No. Basta un token con acceso al repositorio. QuinList intenta crear el webhook; si GitHub no lo permite, te muestra la URL para pegarla.',
+      },
+    ],
+    related: ['/gestion-de-proyectos-de-software', '/agentes-cursor-claude', '/alternativa-a-linear'],
+    updated: U,
+  },
+  {
+    path: '/agentes-cursor-claude',
+    kind: 'solucion',
+    navLabel: 'Cursor y Claude',
+    title: 'Conectar Cursor y Claude a tus issues | QuinList',
+    description:
+      'Crea un token y conecta Cursor o Claude por MCP. El agente puede crear issues, comentar lo que hizo y marcarlos como completados.',
+    keywords: ['cursor mcp', 'claude mcp', 'agente que crea tareas', 'issues para inteligencia artificial'],
+    eyebrow: 'Solución · Agentes',
+    h1: 'Pídele a Cursor o a Claude el plan, y deja que marquen el avance',
+    intro:
+      'Generas un token en QuinList y lo conectas por MCP. El agente lista issues, crea el desglose de un programa, comenta lo que cambió y cierra lo que terminó. Tú ves el porcentaje y lo que falta.',
+    highlights: ['Token por cuenta', 'MCP', 'Crear y cerrar issues', 'Resumen de avance'],
+    sections: [
+      {
+        heading: 'Qué puede hacer el agente',
+        bullets: [
+          'Crear todos los issues de un programa',
+          'Pasar un issue a En curso o Hecho',
+          'Comentar qué se hizo',
+          'Devolver un resumen con porcentaje y pendientes',
+        ],
+      },
+    ],
+    faqs: [
+      {
+        q: '¿El agente entra con mi contraseña?',
+        a: 'No. Usa un token que puedes revocar. El token solo opera sobre el espacio donde lo creaste.',
+      },
+    ],
+    related: ['/gestion-de-proyectos-de-software', '/integracion-github-issues', '/gestion-de-proyectos-con-ia'],
+    updated: U,
+  },
   {
     path: '/precios',
     kind: 'precios',

@@ -14,17 +14,24 @@ import DesktopContextMenu from '@/components/workspace/DesktopContextMenu.vue'
 import type { DesktopMenuItem } from '@/components/workspace/DesktopContextMenu.vue'
 import PlanBadge from '@/components/billing/PlanBadge.vue'
 import PlanLimitCard from '@/components/billing/PlanLimitCard.vue'
+import { useWorkModeStore } from '@/stores/workMode'
 
 const store = useQuinListStore()
 const projectsStore = useProjectsStore()
 const billing = useBillingStore()
 const router = useRouter()
+const workMode = useWorkModeStore()
 
 const projectsVisible = computed(() => isProjectsModuleVisible())
 
 const contextMenu = ref<{ x: number; y: number } | null>(null)
 
 onMounted(async () => {
+  await workMode.init()
+  if (workMode.isDeveloper) {
+    await router.replace('/app/dev')
+    return
+  }
   if (!projectsVisible.value) return
   await projectsStore.init()
   const shared = projectsStore.getSharedOnlyProjects()
@@ -74,6 +81,7 @@ const sharedBoards = computed(() => {
 })
 
 function openBoard(id: string) {
+  sessionStorage.removeItem('quinlist_board_from')
   router.push({ name: 'board', params: { boardId: id } })
 }
 
@@ -114,7 +122,7 @@ async function onContextMenuSelect(id: string) {
 
 <template>
   <div
-    class="workspace-desktop min-h-full w-full bg-white px-6 py-6 lg:px-10"
+    class="workspace-desktop min-h-full w-full overflow-y-auto bg-white px-6 py-6 lg:px-10"
     @contextmenu="onContextMenu"
   >
     <div class="mb-6 flex flex-wrap items-center justify-between gap-4">

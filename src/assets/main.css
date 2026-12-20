@@ -1028,7 +1028,11 @@ html.auth-screen body {
 }
 
 /* Escritorio del workspace */
-.projects-page,
+.projects-page {
+  min-height: 0;
+  height: 100%;
+}
+
 .workspace-desktop {
   min-height: 100%;
   background: #fff;
@@ -2443,7 +2447,7 @@ html.auth-screen body {
 
 .workspace-desktop__canvas {
   background: #fff;
-  min-height: calc(100vh - 140px);
+  min-height: 0;
 }
 
 .workspace-desktop__grid {

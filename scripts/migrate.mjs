@@ -58,6 +58,9 @@ const migrations = [
   resolve(root, 'docs', 'migration-realtime.sql'),
   resolve(root, 'docs', 'migration-v3-features.sql'),
   resolve(root, 'docs', 'migration-user-moderation.sql'),
+  resolve(root, 'docs', 'migration-developer.sql'),
+  resolve(root, 'docs', 'migration-developer-connections.sql'),
+  resolve(root, 'docs', 'SQL-DESARROLLO-COMPLETO.sql'),
 ].filter((p) => existsSync(p))
 
 const allStatements = []

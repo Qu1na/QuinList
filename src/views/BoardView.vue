@@ -18,6 +18,7 @@ import BoardPresencePanel from '@/components/board/BoardPresencePanel.vue'
 import BoardDrivePanel from '@/components/board/BoardDrivePanel.vue'
 import RealtimeToast from '@/components/layout/RealtimeToast.vue'
 import CollaborationToasts from '@/components/layout/CollaborationToasts.vue'
+import { useWorkModeStore } from '@/stores/workMode'
 
 const route = useRoute()
 const router = useRouter()
@@ -25,6 +26,7 @@ const store = useQuinListStore()
 const ui = useUiStore()
 const presence = useBoardPresenceStore()
 const boardChat = useBoardChatStore()
+const workMode = useWorkModeStore()
 
 const boardId = computed(() => route.params.boardId as string)
 const board = computed(() => store.boards.find((b) => b.id === boardId.value))
@@ -43,7 +45,10 @@ watch(
       return
     }
     if (!b) {
-      if (ready) router.replace({ name: 'home' })
+      if (ready) {
+        const fromDev = sessionStorage.getItem('quinlist_board_from') === 'dev'
+        router.replace(workMode.isDeveloper || fromDev ? '/app/dev/boards' : { name: 'home' })
+      }
       void presence.unmount()
       boardChat.unmount()
       return

@@ -37,7 +37,7 @@ const searchQuery = computed(() => {
       </h1>
       <p class="mt-3 text-[#666] leading-relaxed">
         Encuentra respuestas sobre QuinList: gestor de proyectos, tablero Kanban, workspace,
-        administración de equipos, task manager y colaboración en tiempo real.
+        administración de equipos, issues para desarrolladores, GitHub, Cursor, Claude y colaboración en tiempo real.
       </p>
 
       <p v-if="searchQuery" class="mt-4 rounded-xl border border-[#eee] bg-[#fafafa] px-4 py-3 text-sm text-[#555]">

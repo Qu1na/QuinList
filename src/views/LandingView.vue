@@ -53,8 +53,8 @@ const MarketingFooter = defineAsyncComponent({
               Saca tus proyectos del <span class="ql-mark">Excel</span> y del WhatsApp
             </h1>
             <p class="mt-6 max-w-xl text-[17px] leading-relaxed text-white/85">
-              QuinList es el software de gestión de proyectos que une tareas, tableros Kanban, cronograma, presupuesto y a tu
-              equipo en un solo lugar. Sabes qué falta, quién lo tiene y cuánto has gastado, sin preguntar.
+              QuinList une proyectos, presupuesto y, si programas, issues con GitHub, Cursor y Claude.
+              Sabes qué falta, quién lo tiene y cuánto avanzó el equipo, sin preguntar.
             </p>
             <div class="mt-9 flex flex-wrap items-center gap-x-6 gap-y-4">
               <RouterLink

@@ -13,10 +13,10 @@ export const DEFAULT_OG_IMAGE_HEIGHT = String(siteConfig.defaultOgImageHeight)
 export const LOGO_URL = `${SITE_URL}/image/logo/logo-512.png`
 export const DEFAULT_KEYWORDS = siteConfig.keywords.join(', ')
 
-export const DEFAULT_TITLE = 'QuinList: software de gestión de proyectos para empresas'
+export const DEFAULT_TITLE = 'QuinList: proyectos, issues y equipos de desarrollo'
 
 export const DEFAULT_DESCRIPTION =
-  'Deja el Excel, los cuadernos y el WhatsApp. QuinList reúne Kanban, Gantt, presupuesto, chat e IA para equipos de Latinoamérica. Empieza gratis.'
+  'QuinList une gestión de proyectos y trabajo de software: Kanban, presupuesto, issues, ciclos, GitHub, Cursor y Claude. Empieza gratis.'
 
 export const SAME_AS = [
   PUBLISHER.url,
