@@ -35,7 +35,10 @@ const groups = marketingGroups.map((g) => ({ ...g, pages: pagesOfKind(g.kind) })
 
       <div class="mt-14 flex flex-col gap-4 border-t border-[#f0f1f2] pt-8 text-[13px] text-[#42526e] md:flex-row md:items-center md:justify-between">
         <ul class="flex flex-wrap gap-x-5 gap-y-2">
+          <li><RouterLink to="/register" class="hover:text-[#1868db]">Empieza gratis</RouterLink></li>
           <li><RouterLink to="/precios" class="hover:text-[#1868db]">Precios</RouterLink></li>
+          <li><RouterLink to="/integracion-github-issues" class="hover:text-[#1868db]">GitHub e issues</RouterLink></li>
+          <li><RouterLink to="/agentes-cursor-claude" class="hover:text-[#1868db]">Agentes</RouterLink></li>
           <li><RouterLink to="/blog" class="hover:text-[#1868db]">Blog</RouterLink></li>
           <li><RouterLink to="/ayuda" class="hover:text-[#1868db]">Centro de ayuda</RouterLink></li>
           <li><RouterLink to="/privacidad" class="hover:text-[#1868db]">Privacidad</RouterLink></li>

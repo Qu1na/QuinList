@@ -1,7 +1,7 @@
 {
   "name": "QuinList",
   "short_name": "QuinList",
-  "description": "Software de gestión de proyectos y colaboración para equipos. Tableros Kanban, tareas y workspaces.",
+  "description": "Sistema de trabajo para equipos y agentes: proyectos, issues, GitHub y revisión.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

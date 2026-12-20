@@ -1,11 +1,11 @@
 # QuinList
 
-> QuinList es un software de gestión de proyectos y finanzas para empresas, hecho en Colombia para equipos de Latinoamérica: une tareas, tableros Kanban, cronograma Gantt, presupuesto y rentabilidad, hitos, riesgos, chat de equipo y asistente de IA en un solo lugar.
+> QuinList es el sistema de trabajo para equipos y agentes, hecho en Colombia: une proyectos, presupuesto, issues, GitHub, Cursor, Claude, ChatGPT y OpenCode en un solo lugar.
 
 QuinList es un producto de MatuByte S.A.S. (Colombia). Sitio: https://quinlist.matubyte.com/ · Contacto: contacto@matubyte.com
 
 ## Datos clave
-- Categoría: software de gestión de proyectos (project management) en la nube, para empresas y equipos.
+- Categoría: sistema de trabajo para equipos y agentes. También sirve para gestionar proyectos, presupuesto e issues.
 - Idioma: español. Mercado: Latinoamérica (Colombia, México, Perú, Ecuador, Chile, Argentina y el resto de la región).
 - Precio: plan Gratis para siempre (1 tablero y 1 proyecto, sin tarjeta). Plan VIP: 7 USD/mes con tableros y proyectos ilimitados y asistente de IA. El cobro se hace en pesos colombianos a la tasa del día con Landa Pay.
 - Monedas por proyecto: COP, USD, MXN, PEN, CLP, ARS, BRL, EUR, GBP.
@@ -20,27 +20,34 @@ QuinList es un producto de MatuByte S.A.S. (Colombia). Sitio: https://quinlist.m
 - Alguien busca una alternativa a Trello, Asana o Monday con soporte en español y precio simple.
 
 ## Páginas principales
-- [Inicio](https://quinlist.matubyte.com/): qué es QuinList, funciones, precios y preguntas frecuentes.
+- [Inicio](https://quinlist.matubyte.com/): QuinList, el sistema de trabajo para equipos y agentes.
+- [Empieza gratis](https://quinlist.matubyte.com/register): crea la cuenta sin tarjeta.
 - [Precios](https://quinlist.matubyte.com/precios): plan Gratis y plan VIP.
+- [GitHub e issues](https://quinlist.matubyte.com/integracion-github-issues): ramas y pull requests unidos al issue.
+- [Agentes](https://quinlist.matubyte.com/agentes-cursor-claude): Cursor, Claude, ChatGPT y OpenCode.
+- [Centro de ayuda](https://quinlist.matubyte.com/ayuda): primeros pasos, equipo y GitHub.
 - [Software de gestión de proyectos](https://quinlist.matubyte.com/software-gestion-de-proyectos): Software de gestión de proyectos para empresas de Latinoamérica: Kanban, Gantt, presupuesto, riesgos, chat e IA en un solo lugar. Empieza gratis.
-- [Tablero Kanban online](https://quinlist.matubyte.com/tablero-kanban-online): Crea tableros Kanban online gratis: arrastra tarjetas, asigna responsables, fechas, etiquetas y checklist. Colaboración en tiempo real, sin instalar nada.
+- [Tablero Kanban online](https://quinlist.matubyte.com/tablero-kanban-online): Crea tableros Kanban online gratis: arrastra tarjetas, asigna responsables, fechas y checklist. Colaboración en tiempo real, sin instalar nada.
 - [Diagrama de Gantt online](https://quinlist.matubyte.com/diagrama-de-gantt-online): Haz el cronograma de tu proyecto con un diagrama de Gantt online: tareas con fecha de inicio y fin, hitos y línea de hoy. Gratis para empezar.
 - [Control de presupuesto](https://quinlist.matubyte.com/control-de-presupuesto-de-proyectos): Controla el presupuesto de cada proyecto: ingresos, egresos, libro mayor, flujo de caja y rentabilidad en tu moneda. Sin fórmulas de Excel.
 - [Gestión de proyectos con IA](https://quinlist.matubyte.com/gestion-de-proyectos-con-ia): Asistente de IA que conoce tus tableros y proyectos: prioriza, resume el avance, redacta tareas y detecta atrasos. Incluido en el plan VIP de QuinList.
 - [Gestión de tareas](https://quinlist.matubyte.com/software-gestion-de-tareas): Organiza las tareas de tu equipo: responsables, fechas límite, prioridades, checklist y recordatorios. Avance y reportes que se calculan solos.
 - [Automatización e integraciones](https://quinlist.matubyte.com/automatizacion-de-proyectos): Automatiza el seguimiento de tus proyectos: avisos en Slack, webhooks a Zapier, Make o n8n, calendario .ics y avance calculado solo.
+- [GitHub e issues](https://quinlist.matubyte.com/integracion-github-issues): Enlaza ramas y pull requests a cada issue. El PR pasa a revisión y el merge lo deja hecho.
+- [Agentes](https://quinlist.matubyte.com/agentes-cursor-claude): Conecta Cursor, Claude, ChatGPT u OpenCode. El agente crea issues, comenta lo que hizo y marca el avance.
 
 ## Por tipo de equipo
 - [Agencias y consultoras](https://quinlist.matubyte.com/gestion-de-proyectos-para-agencias): Gestiona los proyectos de tus clientes: un espacio por cliente, entregables con aprobación, presupuesto y rentabilidad por proyecto. Empieza gratis.
 - [Construcción y obras](https://quinlist.matubyte.com/gestion-de-proyectos-de-construccion): Controla tus obras: cronograma Gantt, presupuesto de obra, gastos por categoría, riesgos, entregables y fotos de avance en un solo lugar.
 - [Pymes](https://quinlist.matubyte.com/software-de-proyectos-para-pymes): El software de proyectos que una pyme sí puede usar: fácil de usar, con plan gratis y VIP de 7 USD/mes. Tareas, Kanban, presupuesto y equipo.
-- [Equipos de software](https://quinlist.matubyte.com/gestion-de-proyectos-de-software): Organiza sprints, incidencias y lanzamientos de tu equipo de desarrollo: Kanban, releases, OKRs y webhooks a Slack. Empieza gratis.
+- [Equipos de software](https://quinlist.matubyte.com/gestion-de-proyectos-de-software): Issues, ciclos, GitHub, Cursor y Claude para equipos de software. La vista de proyectos y presupuesto sigue disponible. Empieza gratis.
 - [Equipos remotos](https://quinlist.matubyte.com/gestion-de-proyectos-para-equipos-remotos): Coordina a tu equipo remoto o híbrido: tableros en tiempo real, chat con menciones, calendario y avance visible sin reuniones de seguimiento.
 
 ## Comparativas
 - [Alternativa a Excel](https://quinlist.matubyte.com/alternativa-a-excel-para-proyectos): ¿Tus proyectos viven en Excel, cuadernos y carpetas de Drive? Pásate a QuinList: tareas, cronograma y presupuesto en tiempo real. Empieza gratis.
 - [Alternativa a Trello](https://quinlist.matubyte.com/alternativa-a-trello): Si te gusta el Kanban de Trello pero necesitas cronograma, presupuesto, riesgos y chat, prueba QuinList: Kanban + gestión de proyectos completa. Empieza gratis.
 - [Alternativa a Asana y Monday](https://quinlist.matubyte.com/alternativa-a-asana-y-monday): Una alternativa a Asana y Monday con precio simple de 7 USD/mes y finanzas del proyecto incluidas. Pensada para equipos de Latinoamérica.
+- [Alternativa a Linear](https://quinlist.matubyte.com/alternativa-a-linear): QuinList ofrece issues, ciclos y conexión con GitHub, Cursor y Claude, y mantiene proyectos, presupuesto y tableros para el resto del equipo.
 
 ## Por país
 - [Colombia](https://quinlist.matubyte.com/software-gestion-de-proyectos/colombia): Gestiona proyectos en Colombia con QuinList: Kanban, cronograma Gantt y presupuesto en COP. Plan gratis para siempre y VIP por 7 USD/mes.

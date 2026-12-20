@@ -58,14 +58,13 @@ const KIND_LABEL: Record<MarketingPage['kind'], { name: string; path: string } |
 export const pageSeoByPath: Record<string, PageSeoDefinition> = {
   '/register': {
     path: '/register',
-    title: 'Crea tu cuenta gratis | QuinList',
-    description:
-      'Crea tu cuenta gratis en QuinList y organiza tus proyectos en minutos: Kanban, cronograma, presupuesto y equipo. Sin tarjeta de crédito.',
+    title: 'Empieza gratis | QuinList',
+    description: 'Crea tu cuenta sin tarjeta. Un tablero y un proyecto gratis, listos en minutos.',
     keywords: keywordsFor('crear cuenta QuinList', 'registro software de proyectos gratis'),
     robots: INDEX_ROBOTS,
     breadcrumbs: [
       { name: 'Inicio', path: '/' },
-      { name: 'Crear cuenta', path: '/register' },
+      { name: 'Empieza gratis', path: '/register' },
     ],
   },
   '/login': {
@@ -77,8 +76,7 @@ export const pageSeoByPath: Record<string, PageSeoDefinition> = {
   '/ayuda': {
     path: '/ayuda',
     title: 'Centro de ayuda | QuinList',
-    description:
-      'Guías y respuestas sobre QuinList: proyectos, tableros Kanban, espacios de trabajo, roles, permisos y colaboración en tiempo real.',
+    description: 'Respuestas para crear el espacio, invitar al equipo, conectar GitHub y trabajar con issues.',
     keywords: keywordsFor('ayuda QuinList', 'soporte QuinList'),
     robots: INDEX_ROBOTS,
     breadcrumbs: [

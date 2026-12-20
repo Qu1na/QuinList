@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { defineAsyncComponent, hydrateOnIdle, hydrateOnVisible } from 'vue'
 import { RouterLink } from 'vue-router'
-import { ArrowRight, CircleDollarSign, Globe, ShieldCheck, Zap } from '@lucide/vue'
+import { ArrowRight, CircleDollarSign, Cpu, Globe, ListChecks, ShieldCheck, Zap } from '@lucide/vue'
 import MarketingHeader from '@/components/marketing/MarketingHeader.vue'
 import HeroAppWindow from '@/components/landing/HeroAppWindow.vue'
 import MktConfetti from '@/components/marketing/MktConfetti.vue'
 import { landingFaqs } from '@/seo/marketing'
+import { BRAND_SITELINKS } from '@/seo/config'
 import { reviewsDataset } from '@/utils/reviews'
 import { rememberStartPlan } from '@/lib/startPlan'
 import { useReveal } from '@/composables/useReveal'
@@ -19,12 +20,15 @@ const proof = [
   { icon: CircleDollarSign, title: 'Tareas y dinero', text: 'En cada proyecto' },
   { icon: Globe, title: '9 monedas', text: 'COP, MXN, PEN, USD…' },
   { icon: ShieldCheck, title: '4 roles', text: 'Permisos por módulo' },
+  { icon: ListChecks, title: 'Issues', text: 'Ciclos, GitHub y revisión' },
+  { icon: Cpu, title: 'Agentes', text: 'Cursor, Claude y más' },
 ]
 
 // Secciones interactivas: se hidratan cuando se acercan a la pantalla (carga más rápida).
 const visible = { hydrate: hydrateOnVisible({ rootMargin: '300px' }) }
 const BeforeAfter = defineAsyncComponent({ loader: () => import('@/components/landing/BeforeAfter.vue'), ...visible })
 const ScrollStory = defineAsyncComponent({ loader: () => import('@/components/landing/ScrollStory.vue'), ...visible })
+const LandingDevSection = defineAsyncComponent({ loader: () => import('@/components/landing/LandingDevSection.vue'), ...visible })
 const FeatureDock = defineAsyncComponent({ loader: () => import('@/components/landing/FeatureDock.vue'), ...visible })
 const AudienceTabs = defineAsyncComponent({ loader: () => import('@/components/landing/AudienceTabs.vue'), ...visible })
 const LandingReviewsCarousel = defineAsyncComponent({ loader: () => import('@/components/landing/LandingReviewsCarousel.vue'), ...visible })
@@ -53,8 +57,8 @@ const MarketingFooter = defineAsyncComponent({
               Saca tus proyectos del <span class="ql-mark">Excel</span> y del WhatsApp
             </h1>
             <p class="mt-6 max-w-xl text-[17px] leading-relaxed text-white/85">
-              QuinList une proyectos, presupuesto y, si programas, issues con GitHub, Cursor y Claude.
-              Sabes qué falta, quién lo tiene y cuánto avanzó el equipo, sin preguntar.
+              QuinList une proyectos, presupuesto, tableros y finanzas. Si programas, también issues,
+              ciclos, GitHub y agentes. Sabes qué falta, quién lo tiene y cuánto avanzó el equipo.
             </p>
             <div class="mt-9 flex flex-wrap items-center gap-x-6 gap-y-4">
               <RouterLink
@@ -80,7 +84,7 @@ const MarketingFooter = defineAsyncComponent({
 
       <!-- Franja de valor -->
       <section class="border-b border-[#f0f1f2] bg-white" aria-label="Por qué QuinList">
-        <ul class="mx-auto grid max-w-[1200px] grid-cols-2 gap-y-8 px-6 py-10 sm:px-10 lg:grid-cols-4 lg:px-8">
+        <ul class="mx-auto grid max-w-[1200px] grid-cols-2 gap-y-8 px-6 py-10 sm:px-10 lg:grid-cols-3 lg:px-8">
           <li v-for="p in proof" :key="p.title" class="flex items-start gap-3 px-2">
             <component :is="p.icon" :size="22" :stroke-width="1.5" class="mt-0.5 shrink-0 text-[#101214]" aria-hidden="true" />
             <span class="min-w-0">
@@ -91,11 +95,31 @@ const MarketingFooter = defineAsyncComponent({
         </ul>
       </section>
 
+      <section class="border-b border-[#f0f1f2] bg-[#f7f8f9]" aria-labelledby="paginas-heading">
+        <div class="mx-auto max-w-[1200px] px-6 py-12 sm:px-10 lg:px-8">
+          <h2 id="paginas-heading" class="ql-display text-[1.5rem] text-[#101214]">Empieza por aquí</h2>
+          <ul class="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            <li v-for="item in BRAND_SITELINKS" :key="item.path">
+              <RouterLink
+                :to="item.path"
+                class="flex h-full flex-col rounded-2xl border border-[#dfe1e6] bg-white p-4 transition-colors hover:border-[#1868db]"
+              >
+                <span class="text-[15px] font-semibold text-[#101214]">{{ item.name }}</span>
+                <span class="mt-1.5 text-[13px] leading-relaxed text-[#42526e]">{{ item.description }}</span>
+              </RouterLink>
+            </li>
+          </ul>
+        </div>
+      </section>
+
       <!-- 2. PROBLEMA: antes / después -->
       <BeforeAfter />
 
       <!-- 3. HISTORIA CON SCROLL -->
       <ScrollStory />
+
+      <!-- Desarrollo: issues, GitHub y agentes. No reemplaza las funciones de proyectos. -->
+      <LandingDevSection />
 
       <!-- 4. DOCK DE FUNCIONES -->
       <FeatureDock />
@@ -138,7 +162,7 @@ const MarketingFooter = defineAsyncComponent({
       <MarketingFaq :faqs="landingFaqs" />
 
       <!-- 9. CTA FINAL -->
-      <MarketingCta />
+      <MarketingCta text="Crea tu cuenta gratis, arma tu primer proyecto e invita a tu equipo. Si programas, abre issues y conecta GitHub y tus agentes. Si te convence, pasas a VIP por 7 USD al mes." />
     </main>
 
     <MarketingFooter />

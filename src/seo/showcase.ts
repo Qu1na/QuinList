@@ -334,7 +334,7 @@ export const showcaseByPath: Record<string, Showcase> = {
       { icon: 'ListChecks', title: 'Issues', text: 'Estado, prioridad, responsable, sub-issues y triage.' },
       { icon: 'Bug', title: 'Ciclos', text: 'Planifica el trabajo del periodo y cierra lo que quedó abierto.' },
       { icon: 'Link2', title: 'GitHub', text: 'Ramas y PRs se enlazan cuando mencionan el identificador.' },
-      { icon: 'Cpu', title: 'Cursor y Claude', text: 'El agente crea issues, comenta y marca lo terminado.' },
+      { icon: 'Cpu', title: 'Agentes', text: 'Cursor, Claude, ChatGPT u OpenCode crean issues y marcan el avance.' },
       { icon: 'Webhook', title: 'Slack', text: 'Avisos cuando un issue cambia o fallan los checks.' },
       { icon: 'CircleDollarSign', title: 'Proyectos', text: 'La vista de clientes, hitos y presupuesto sigue disponible.' },
     ],
@@ -362,7 +362,7 @@ export const showcaseByPath: Record<string, Showcase> = {
   },
   '/agentes-cursor-claude': {
     icon: 'Cpu',
-    menuDesc: 'Cursor y Claude crean y cierran issues',
+    menuDesc: 'Cursor, Claude, ChatGPT y OpenCode',
     accent: 'sky',
     visual: 'ai',
     visualLabel: 'Agente creando issues en QuinList',

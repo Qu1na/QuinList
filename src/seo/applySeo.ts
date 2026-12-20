@@ -78,7 +78,7 @@ export function applySeo(input: ApplySeoInput) {
     input.robots ||
     'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1'
   const ogType = input.ogType || 'website'
-  const imageAlt = input.imageAlt || `${SITE_NAME}: software de gestión de proyectos para empresas`
+  const imageAlt = input.imageAlt || `${SITE_NAME}: proyectos, issues y agentes`
   const indexable = !robots.includes('noindex')
 
   document.title = title

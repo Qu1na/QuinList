@@ -13,10 +13,39 @@ export const DEFAULT_OG_IMAGE_HEIGHT = String(siteConfig.defaultOgImageHeight)
 export const LOGO_URL = `${SITE_URL}/image/logo/logo-512.png`
 export const DEFAULT_KEYWORDS = siteConfig.keywords.join(', ')
 
-export const DEFAULT_TITLE = 'QuinList: proyectos, issues y equipos de desarrollo'
+export const DEFAULT_TITLE = 'QuinList — Proyectos, issues y agentes'
 
 export const DEFAULT_DESCRIPTION =
-  'QuinList une gestión de proyectos y trabajo de software: Kanban, presupuesto, issues, ciclos, GitHub, Cursor y Claude. Empieza gratis.'
+  'QuinList es el sistema de trabajo para equipos y agentes: proyectos, presupuesto, issues, GitHub y revisión en un solo lugar. Empieza gratis.'
+
+/** Páginas que Google puede mostrar debajo del resultado de marca, como enlaces del sitio. */
+export const BRAND_SITELINKS = [
+  {
+    name: 'Empieza gratis',
+    path: '/register',
+    description: 'Crea tu cuenta sin tarjeta. Un tablero y un proyecto gratis, listos en minutos.',
+  },
+  {
+    name: 'Precios',
+    path: '/precios',
+    description: 'Plan Gratis para siempre y VIP por 7 USD al mes, con equipo ilimitado. Sin cobro por usuario.',
+  },
+  {
+    name: 'GitHub e issues',
+    path: '/integracion-github-issues',
+    description: 'Enlaza ramas y pull requests a cada issue. El merge lo deja hecho.',
+  },
+  {
+    name: 'Agentes',
+    path: '/agentes-cursor-claude',
+    description: 'Conecta Cursor, Claude, ChatGPT u OpenCode para crear issues y marcar el avance.',
+  },
+  {
+    name: 'Centro de ayuda',
+    path: '/ayuda',
+    description: 'Respuestas para crear el espacio, invitar al equipo, conectar GitHub y trabajar con issues.',
+  },
+] as const
 
 export const SAME_AS = [
   PUBLISHER.url,

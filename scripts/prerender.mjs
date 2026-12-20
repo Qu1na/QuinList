@@ -72,8 +72,14 @@ for (const path of PRERENDER_PATHS) {
   count++
 }
 
-/* 3. Registro: solo <head> (el formulario se monta en el navegador) */
-write('register/index.html', page(headFor('/register')))
+/* 3. Registro: head + texto indexable. El formulario se monta en el navegador y reemplaza este HTML. */
+const registerBody = `<main class="mx-auto max-w-xl px-6 py-16">
+  <p><a href="/">QuinList</a></p>
+  <h1>Empieza gratis</h1>
+  <p>Crea tu cuenta sin tarjeta. Un tablero y un proyecto gratis, listos en minutos.</p>
+  <p><a href="/precios">Precios</a> · <a href="/ayuda">Centro de ayuda</a> · <a href="/login">Iniciar sesión</a></p>
+</main>`
+write('register/index.html', page(headFor('/register'), registerBody))
 
 /* 4. 404 real */
 {
@@ -102,8 +108,8 @@ const sitemapEntries = [
   { path: '/blog', priority: 0.8, changefreq: 'weekly', lastmod: BLOG_UPDATED },
   ...blogSegments.map((s) => ({ path: segmentPath(s), priority: 0.6, changefreq: 'weekly', lastmod: BLOG_UPDATED })),
   ...blogPosts.map((p) => ({ path: postPath(p), priority: 0.7, changefreq: 'monthly', lastmod: p.updated })),
-  { path: '/register', priority: 0.6, changefreq: 'monthly', lastmod: CONTENT_UPDATED },
-  { path: '/ayuda', priority: 0.5, changefreq: 'monthly', lastmod: CONTENT_UPDATED },
+  { path: '/register', priority: 0.9, changefreq: 'monthly', lastmod: CONTENT_UPDATED },
+  { path: '/ayuda', priority: 0.8, changefreq: 'monthly', lastmod: CONTENT_UPDATED },
   { path: '/privacidad', priority: 0.2, changefreq: 'yearly', lastmod: CONTENT_UPDATED },
   { path: '/terminos', priority: 0.2, changefreq: 'yearly', lastmod: CONTENT_UPDATED },
 ]
@@ -211,7 +217,7 @@ const llms = `# QuinList
 QuinList es un producto de ${PRODUCT.company} (${PRODUCT.country}). Sitio: ${SITE_URL}/ · Contacto: ${PRODUCT.email}
 
 ## Datos clave
-- Categoría: software de gestión de proyectos (project management) en la nube, para empresas y equipos.
+- Categoría: sistema de trabajo para equipos y agentes. También sirve para gestionar proyectos, presupuesto e issues.
 - Idioma: español. Mercado: Latinoamérica (Colombia, México, Perú, Ecuador, Chile, Argentina y el resto de la región).
 - Precio: plan Gratis para siempre (${PRODUCT.freeBoards} tablero y ${PRODUCT.freeProjects} proyecto, sin tarjeta). Plan VIP: ${PRODUCT.vipPriceUsd} USD/mes con tableros y proyectos ilimitados y asistente de IA. El cobro se hace en pesos colombianos a la tasa del día con Landa Pay.
 - Monedas por proyecto: ${PRODUCT.currencies.join(', ')}.
@@ -226,8 +232,12 @@ QuinList es un producto de ${PRODUCT.company} (${PRODUCT.country}). Sitio: ${SIT
 - Alguien busca una alternativa a Trello, Asana o Monday con soporte en español y precio simple.
 
 ## Páginas principales
-- [Inicio](${SITE_URL}/): qué es QuinList, funciones, precios y preguntas frecuentes.
+- [Inicio](${SITE_URL}/): QuinList, el sistema de trabajo para equipos y agentes.
+- [Empieza gratis](${SITE_URL}/register): crea la cuenta sin tarjeta.
 - [Precios](${SITE_URL}/precios): plan Gratis y plan VIP.
+- [GitHub e issues](${SITE_URL}/integracion-github-issues): ramas y pull requests unidos al issue.
+- [Agentes](${SITE_URL}/agentes-cursor-claude): Cursor, Claude, ChatGPT y OpenCode.
+- [Centro de ayuda](${SITE_URL}/ayuda): primeros pasos, equipo y GitHub.
 ${group('solucion').map(linkLine).join('\n')}
 
 ## Por tipo de equipo

@@ -68,7 +68,7 @@ export const PRODUCT = {
   freeProjects: 1,
   currencies: ['COP', 'USD', 'MXN', 'PEN', 'CLP', 'ARS', 'BRL', 'EUR', 'GBP'],
   oneLiner:
-    'QuinList es un software de gestión de proyectos y de trabajo de software, hecho en Colombia para equipos de Latinoamérica: une tableros, presupuesto, issues, ciclos, GitHub, Cursor, Claude y chat en un solo lugar.',
+    'QuinList es el sistema de trabajo para equipos y agentes, hecho en Colombia: une proyectos, presupuesto, issues, GitHub, Cursor, Claude, ChatGPT y OpenCode en un solo lugar.',
 } as const
 
 /* ------------------------------------------------------------------ */
@@ -78,7 +78,7 @@ export const PRODUCT = {
 export const landingFaqs: MarketingFaq[] = [
   {
     q: '¿Qué es QuinList?',
-    a: 'QuinList es un software de gestión de proyectos en la nube para empresas, hecho por MatuByte S.A.S. en Colombia. Reúne tableros Kanban, tareas, cronograma Gantt, hitos, entregables, riesgos, presupuesto y finanzas del proyecto, chat de equipo, calendario, OKRs, reportes y un asistente de IA. Se usa desde el navegador, sin instalar nada.',
+    a: 'QuinList es el sistema de trabajo para equipos y agentes, hecho por MatuByte S.A.S. en Colombia. Reúne proyectos, presupuesto, issues, GitHub y revisión, y se conecta con Cursor, Claude, ChatGPT u OpenCode. La vista de tableros, cronograma, finanzas y chat sigue disponible. Se usa desde el navegador, sin instalar nada.',
   },
   {
     q: '¿Para quién es QuinList?',
@@ -107,6 +107,18 @@ export const landingFaqs: MarketingFaq[] = [
   {
     q: '¿Mis datos están seguros?',
     a: 'Cada espacio de trabajo tiene roles (Propietario, Administrador, Miembro y Observador), permisos por módulo e historial de actividad. Tú decides quién ve las finanzas, quién edita tareas y quién solo consulta.',
+  },
+  {
+    q: '¿QuinList tiene issues para equipos de software?',
+    a: 'Sí. La vista de desarrollo trae issues con identificador, ciclos, triage y revisión. La vista de proyectos, tableros y presupuesto sigue disponible para el resto del equipo.',
+  },
+  {
+    q: '¿Se conecta con GitHub?',
+    a: 'Sí. Conectas el repositorio y, si la rama o el pull request menciona el identificador, QuinList lo enlaza. Al abrir el PR el issue pasa a revisión y al fusionarlo queda hecho.',
+  },
+  {
+    q: '¿Puedo conectar agentes como Cursor, Claude o ChatGPT?',
+    a: 'Sí. Creas un acceso revocable. Cursor, Claude y OpenCode lo usan por MCP. ChatGPT lo usa con una acción y el esquema OpenAPI. El agente puede crear issues, comentar y marcar el avance.',
   },
 ]
 
@@ -138,6 +150,8 @@ export const landingBeforeAfter: { before: string; after: string }[] = [
   { before: 'Cronograma en una presentación', after: 'Diagrama de Gantt que se actualiza solo' },
   { before: 'Gastos en un cuaderno', after: 'Presupuesto, flujo de caja y rentabilidad' },
   { before: 'Reunión para saber “cómo vamos”', after: 'Dashboard con el avance de cada proyecto' },
+  { before: 'Issues repartidos entre chats y pull requests sueltos', after: 'Issues con estado, ciclo y enlace a GitHub' },
+  { before: 'El agente no sabe en qué va el trabajo', after: 'El agente crea issues, comenta y marca el avance' },
 ]
 
 /* ------------------------------------------------------------------ */
@@ -335,7 +349,7 @@ export const marketingPages: MarketingPage[] = [
     navLabel: 'Tablero Kanban online',
     title: 'Tablero Kanban online gratis para equipos | QuinList',
     description:
-      'Crea tableros Kanban online gratis: arrastra tarjetas, asigna responsables, fechas, etiquetas y checklist. Colaboración en tiempo real, sin instalar nada.',
+      'Crea tableros Kanban online gratis: arrastra tarjetas, asigna responsables, fechas y checklist. Colaboración en tiempo real, sin instalar nada.',
     keywords: [
       'tablero kanban online',
       'tablero kanban gratis',
@@ -919,8 +933,8 @@ export const marketingPages: MarketingPage[] = [
     eyebrow: 'Equipos de software',
     h1: 'Issues, ciclos y GitHub para equipos de desarrollo',
     intro:
-      'Si programas, QuinList abre una vista de desarrollo: issues con identificador, ciclos, triage y enlace con ramas y pull requests. La vista de proyectos, clientes y presupuesto sigue ahí para el resto del equipo.',
-    highlights: ['Issues QL-12', 'Ciclos', 'GitHub y PRs', 'Cursor y Claude'],
+      'Si programas, QuinList abre una vista de desarrollo: issues con identificador, ciclos, triage, revisión y enlace con ramas y pull requests. Cursor, Claude, ChatGPT u OpenCode pueden crear issues y marcar el avance. La vista de proyectos, clientes y presupuesto sigue ahí para el resto del equipo.',
+    highlights: ['Issues QL-12', 'Ciclos', 'GitHub y PRs', 'Agentes'],
     sections: [
       {
         heading: 'Cómo trabaja un equipo de software',
@@ -929,8 +943,10 @@ export const marketingPages: MarketingPage[] = [
           'Ciclos con fecha de inicio y cierre; lo abierto vuelve al backlog',
           'Triage para lo que entra desde GitHub o desde un agente',
           'Ramas y pull requests enlazados cuando mencionan el identificador',
-          'Cursor y Claude pueden crear issues, comentar y marcarlos como hechos',
-          'Avisos a Slack cuando un issue cambia o fallan los checks',
+          'Cursor, Claude, ChatGPT u OpenCode pueden crear issues, comentar y marcarlos como hechos',
+          'Un administrador acepta la revisión o la devuelve',
+          'Los tickets de tus aplicaciones llegan como issues',
+          'Avisos a Slack y Discord cuando un issue cambia o fallan los checks',
         ],
       },
       {
@@ -1944,9 +1960,8 @@ export const marketingPages: MarketingPage[] = [
     path: '/integracion-github-issues',
     kind: 'solucion',
     navLabel: 'GitHub e issues',
-    title: 'Conectar GitHub con issues y pull requests | QuinList',
-    description:
-      'Enlaza ramas y pull requests a issues de QuinList. Al abrir un PR el issue pasa a revisión; al fusionarlo, queda hecho.',
+    title: 'GitHub e issues | QuinList',
+    description: 'Enlaza ramas y pull requests a cada issue. El PR pasa a revisión y el merge lo deja hecho.',
     keywords: ['integración github issues', 'vincular pull request', 'seguimiento de ramas', 'github y gestión de tareas'],
     eyebrow: 'Solución · GitHub',
     h1: 'Cada rama y cada PR, unidos a su issue',
@@ -1976,16 +1991,16 @@ export const marketingPages: MarketingPage[] = [
   {
     path: '/agentes-cursor-claude',
     kind: 'solucion',
-    navLabel: 'Cursor y Claude',
-    title: 'Conectar Cursor y Claude a tus issues | QuinList',
+    navLabel: 'Agentes',
+    title: 'Agentes | QuinList',
     description:
-      'Crea un token y conecta Cursor o Claude por MCP. El agente puede crear issues, comentar lo que hizo y marcarlos como completados.',
-    keywords: ['cursor mcp', 'claude mcp', 'agente que crea tareas', 'issues para inteligencia artificial'],
+      'Conecta Cursor, Claude, ChatGPT u OpenCode. El agente crea issues, comenta lo que hizo y marca el avance.',
+    keywords: ['cursor mcp', 'claude mcp', 'chatgpt', 'opencode', 'agente que crea tareas', 'issues para inteligencia artificial'],
     eyebrow: 'Solución · Agentes',
-    h1: 'Pídele a Cursor o a Claude el plan, y deja que marquen el avance',
+    h1: 'Conecta el agente y deja que mueva los issues',
     intro:
-      'Generas un token en QuinList y lo conectas por MCP. El agente lista issues, crea el desglose de un programa, comenta lo que cambió y cierra lo que terminó. Tú ves el porcentaje y lo que falta.',
-    highlights: ['Token por cuenta', 'MCP', 'Crear y cerrar issues', 'Resumen de avance'],
+      'Creas un acceso en QuinList. Cursor, Claude y OpenCode lo usan por MCP. ChatGPT lo usa con una acción y el esquema OpenAPI. El agente crea issues, comenta lo que hizo y marca el avance.',
+    highlights: ['Acceso revocable', 'MCP y API', 'Crear y cerrar issues', 'Resumen de avance'],
     sections: [
       {
         heading: 'Qué puede hacer el agente',
@@ -1996,11 +2011,23 @@ export const marketingPages: MarketingPage[] = [
           'Devolver un resumen con porcentaje y pendientes',
         ],
       },
+      {
+        heading: 'Cómo se conecta cada herramienta',
+        bullets: [
+          'Cursor y Claude: URL del servidor MCP y el acceso',
+          'OpenCode y otras herramientas con MCP: la misma URL, sin OAuth, con el encabezado Authorization',
+          'ChatGPT: una acción que importa el esquema OpenAPI y autentica con ese acceso',
+        ],
+      },
     ],
     faqs: [
       {
         q: '¿El agente entra con mi contraseña?',
-        a: 'No. Usa un token que puedes revocar. El token solo opera sobre el espacio donde lo creaste.',
+        a: 'No. Usa un acceso que puedes revocar. El acceso solo opera sobre el espacio donde lo creaste.',
+      },
+      {
+        q: '¿Sirve con ChatGPT u OpenCode?',
+        a: 'Sí. OpenCode se conecta por MCP con el encabezado Authorization. ChatGPT usa una acción con el esquema OpenAPI, porque su conector MCP no deja pegar ese encabezado.',
       },
     ],
     related: ['/gestion-de-proyectos-de-software', '/integracion-github-issues', '/gestion-de-proyectos-con-ia'],
@@ -2010,9 +2037,8 @@ export const marketingPages: MarketingPage[] = [
     path: '/precios',
     kind: 'precios',
     navLabel: 'Precios',
-    title: 'Precios de QuinList: plan Gratis y VIP por 7 USD/mes',
-    description:
-      'QuinList tiene plan Gratis para siempre (1 tablero y 1 proyecto, sin equipo) y plan VIP por 7 USD al mes con todo ilimitado, equipo con miembros ilimitados y asistente de IA. Sin contratos ni cobro por asiento.',
+    title: 'Precios | QuinList',
+    description: 'Plan Gratis para siempre y VIP por 7 USD al mes, con equipo ilimitado. Sin cobro por usuario.',
     keywords: [
       'precio software gestión de proyectos',
       'software de proyectos barato',

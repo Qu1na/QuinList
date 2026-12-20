@@ -35,7 +35,7 @@ export function renderSeoHead(seo: PageSeoDefinition): string {
   const robots = seo.robots || 'index, follow'
   const image = seo.image || DEFAULT_OG_IMAGE
   const indexable = !robots.includes('noindex')
-  const imageAlt = `${SITE_NAME}: software de gestión de proyectos para empresas`
+  const imageAlt = `${SITE_NAME}: proyectos, issues y agentes`
 
   const lines = [
     `<title>${esc(title)}</title>`,

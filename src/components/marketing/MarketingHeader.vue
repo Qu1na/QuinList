@@ -24,9 +24,9 @@ const teams = withShowcase('industria')
 const links = [
   { to: '/#funciones', label: 'Funciones' },
   { to: '/precios', label: 'Precios' },
-  { to: '/alternativa-a-excel-para-proyectos', label: 'Deja el Excel' },
-  { to: '/guias', label: 'Guías' },
-  { to: '/blog', label: 'Blog' },
+  { to: '/integracion-github-issues', label: 'GitHub' },
+  { to: '/agentes-cursor-claude', label: 'Agentes' },
+  { to: '/ayuda', label: 'Ayuda' },
 ]
 
 function openSolutions() {

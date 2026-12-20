@@ -22,7 +22,7 @@ const items = pagesOfKind('solucion')
           Todo lo que necesita tu equipo
         </h2>
         <p class="mt-4 text-[15px] leading-relaxed text-white/75 lg:text-lg">
-          Kanban, proyectos, presupuesto, IA e integraciones en un solo lugar. Sin pagar cinco apps.
+          Kanban, proyectos, presupuesto, issues, agentes, IA e integraciones en un solo lugar. Sin pagar cinco apps.
         </p>
       </div>
 

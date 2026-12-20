@@ -1,12 +1,12 @@
 # QuinList: contenido completo
 
-> QuinList es un software de gestión de proyectos y finanzas para empresas, hecho en Colombia para equipos de Latinoamérica: une tareas, tableros Kanban, cronograma Gantt, presupuesto y rentabilidad, hitos, riesgos, chat de equipo y asistente de IA en un solo lugar.
+> QuinList es el sistema de trabajo para equipos y agentes, hecho en Colombia: une proyectos, presupuesto, issues, GitHub, Cursor, Claude, ChatGPT y OpenCode en un solo lugar.
 
-Actualizado: 2026-11-13. Empresa: MatuByte S.A.S. (Colombia). Contacto: contacto@matubyte.com
+Actualizado: 2026-12-20. Empresa: MatuByte S.A.S. (Colombia). Contacto: contacto@matubyte.com
 
 ## Preguntas frecuentes generales
 **¿Qué es QuinList?**
-QuinList es un software de gestión de proyectos en la nube para empresas, hecho por MatuByte S.A.S. en Colombia. Reúne tableros Kanban, tareas, cronograma Gantt, hitos, entregables, riesgos, presupuesto y finanzas del proyecto, chat de equipo, calendario, OKRs, reportes y un asistente de IA. Se usa desde el navegador, sin instalar nada.
+QuinList es el sistema de trabajo para equipos y agentes, hecho por MatuByte S.A.S. en Colombia. Reúne proyectos, presupuesto, issues, GitHub y revisión, y se conecta con Cursor, Claude, ChatGPT u OpenCode. La vista de tableros, cronograma, finanzas y chat sigue disponible. Se usa desde el navegador, sin instalar nada.
 
 **¿Para quién es QuinList?**
 Para equipos y empresas de Latinoamérica que hoy llevan sus proyectos en Excel, cuadernos, grupos de WhatsApp o carpetas de Google Drive: agencias, consultoras, constructoras, equipos de software, pymes y áreas de operaciones. Funciona igual para un equipo de 3 personas que para varias áreas de una empresa.
@@ -422,37 +422,37 @@ Sí. Todo se sincroniza en tiempo real: tableros, comentarios, chat de equipo co
 
 ---
 
-## Gestión de proyectos de software para equipos de desarrollo
+## Issues, ciclos y GitHub para equipos de desarrollo
 URL: https://quinlist.matubyte.com/gestion-de-proyectos-de-software
 
-Sprints, incidencias, lanzamientos y objetivos en una sola herramienta. QuinList le da a tu equipo de desarrollo un tablero ágil y a la dirección una vista clara de fechas, riesgos y presupuesto.
+Si programas, QuinList abre una vista de desarrollo: issues con identificador, ciclos, triage y enlace con ramas y pull requests. La vista de proyectos, clientes y presupuesto sigue ahí para el resto del equipo.
 
-### Del backlog al lanzamiento
-- **Tablero de sprint**: Backlog, En curso, Revisión y Hecho con tus columnas.
-- **Incidencias**: Registra errores y solicitudes en su propio módulo.
-- **Lanzamientos**: Planea versiones y lo que entra en cada una.
-- **OKRs**: Objetivos trimestrales, semestrales o anuales.
-- **Eventos a Slack**: Avisos cuando una tarjeta cambia de columna.
-- **Contratos con clientes**: Hitos, entregables y rentabilidad del desarrollo a la medida.
+### Del issue al pull request
+- **Issues**: Estado, prioridad, responsable, sub-issues y triage.
+- **Ciclos**: Planifica el trabajo del periodo y cierra lo que quedó abierto.
+- **GitHub**: Ramas y PRs se enlazan cuando mencionan el identificador.
+- **Cursor y Claude**: El agente crea issues, comenta y marca lo terminado.
+- **Slack**: Avisos cuando un issue cambia o fallan los checks.
+- **Proyectos**: La vista de clientes, hitos y presupuesto sigue disponible.
 Ideal para: Software factories, Startups, Equipos de producto, Freelancers.
 
-### Cómo lo usa un equipo de desarrollo
-- Tablero por sprint con columnas Backlog, En curso, Revisión y Hecho
-- Prioridad, etiquetas (frontend, backend, UX) y checklist en cada tarjeta
-- Módulo de incidencias para registrar errores y solicitudes
-- Módulo de lanzamientos para planear versiones
-- OKRs trimestrales para alinear el trabajo con los objetivos
-- Avisos a Slack o webhooks cuando una tarjeta cambia de columna
+### Cómo trabaja un equipo de software
+- Issues con estado, prioridad, responsable, estimación y sub-issues
+- Ciclos con fecha de inicio y cierre; lo abierto vuelve al backlog
+- Triage para lo que entra desde GitHub o desde un agente
+- Ramas y pull requests enlazados cuando mencionan el identificador
+- Cursor y Claude pueden crear issues, comentar y marcarlos como hechos
+- Avisos a Slack cuando un issue cambia o fallan los checks
 
 ### Para clientes y software a la medida
-Si desarrollas software para clientes, crea un proyecto por contrato con hitos, entregables con aprobación, presupuesto y rentabilidad. El cliente puede ver el avance con un enlace público de solo lectura.
+Si desarrollas software para clientes, la vista de proyectos sigue disponible: hitos, entregables, presupuesto y un enlace público de solo lectura.
 
 ### Preguntas frecuentes
-**¿Sirve para trabajar con Scrum?**
-Sí. Puedes armar un tablero por sprint con tus columnas, prioridades y etiquetas, y usar los OKRs para los objetivos del trimestre.
+**¿Puedo seguir usando tableros y proyectos?**
+Sí. Cada cuenta elige la vista de proyectos o la de desarrollo, y puede cambiarla en Configuración.
 
 **¿Se integra con GitHub?**
-Hoy no hay sincronización con GitHub. Puedes enviar los eventos del tablero a Slack o a cualquier URL con webhooks y conectarlos con n8n, Make o Zapier.
+Sí. Conectas un repositorio con un token. Si la rama o el PR menciona el identificador, QuinList lo enlaza y actualiza el estado al abrir o fusionar el pull request.
 
 
 ---
@@ -1151,6 +1151,80 @@ Artículos cortos y aplicables para ordenar los proyectos de tu empresa, con o s
 
 ### Por dónde empezar
 Si tus proyectos viven en Excel o en WhatsApp, empieza por la guía de cómo organizar los proyectos de una empresa. Si ya tienes un orden básico, sigue con el cronograma, el Kanban y el control de la rentabilidad.
+
+
+---
+
+## Una alternativa a Linear que también gestiona el proyecto
+URL: https://quinlist.matubyte.com/alternativa-a-linear
+
+Linear popularizó los issues rápidos para equipos de software. QuinList toma ese flujo —identificador, ciclos, triage y teclado— y lo une con la gestión de proyectos, clientes y presupuesto que muchos equipos en Latinoamérica también necesitan.
+
+### Qué hace la vista de desarrollo
+- Bandeja, mis issues y lista o tablero
+- Detalle con comentarios, actividad, sub-issues y relaciones
+- Resumen de lo hecho y lo pendiente en cada aplicación
+
+### Preguntas frecuentes
+**¿QuinList reemplaza Linear?**
+Cubre el flujo diario de issues, ciclos, GitHub y agentes. Linear sigue siendo más profundo en revisión de diffs y en su ecosistema de agentes. QuinList suma proyectos, presupuesto y una vista para quien no programa.
+
+_Linear es una marca de Linear Orbit, Inc. QuinList no está afiliado a Linear._
+
+---
+
+## Cada rama y cada PR, unidos a su issue
+URL: https://quinlist.matubyte.com/integracion-github-issues
+
+Conecta el repositorio con un token. Si el nombre de la rama, el título o la descripción mencionan QL-12, QuinList enlaza ese trabajo y actualiza el estado.
+
+### El código y el issue en el mismo hilo
+- **Identificador**: QL-12 en la rama o el PR basta para enlazarlo.
+- **Checks**: Si fallan, el issue y Slack lo muestran.
+- **Estado**: El flujo sigue el pull request.
+Ideal para: Equipos de software, Startups, Freelancers.
+
+### Qué se actualiza solo
+- Una rama nueva con el identificador pasa el issue a En curso
+- Un pull request abierto lo pasa a En revisión
+- Un merge lo marca como Hecho
+- Si los checks fallan, el issue y Slack lo muestran
+
+### Preguntas frecuentes
+**¿Necesito una GitHub App?**
+No. Basta un token con acceso al repositorio. QuinList intenta crear el webhook; si GitHub no lo permite, te muestra la URL para pegarla.
+
+
+---
+
+## Conecta el agente y deja que mueva los issues
+URL: https://quinlist.matubyte.com/agentes-cursor-claude
+
+Creas un acceso en QuinList. Cursor, Claude y OpenCode lo usan por MCP. ChatGPT lo usa con una acción y el esquema OpenAPI. El agente crea issues, comenta lo que hizo y marca el avance.
+
+### El agente trabaja sobre la misma lista
+- **Crear el plan**: Pide el desglose de un programa y quedan como issues.
+- **Marcar avance**: El agente comenta y pasa el issue a Hecho.
+- **Resumen**: Pregunta cuánto falta y recibe el porcentaje.
+Ideal para: Equipos que usan Cursor, Equipos que usan Claude, Startups.
+
+### Qué puede hacer el agente
+- Crear todos los issues de un programa
+- Pasar un issue a En curso o Hecho
+- Comentar qué se hizo
+- Devolver un resumen con porcentaje y pendientes
+
+### Cómo se conecta cada herramienta
+- Cursor y Claude: URL del servidor MCP y el acceso
+- OpenCode y otras herramientas con MCP: la misma URL, sin OAuth, con el encabezado Authorization
+- ChatGPT: una acción que importa el esquema OpenAPI y autentica con ese acceso
+
+### Preguntas frecuentes
+**¿El agente entra con mi contraseña?**
+No. Usa un acceso que puedes revocar. El acceso solo opera sobre el espacio donde lo creaste.
+
+**¿Sirve con ChatGPT u OpenCode?**
+Sí. OpenCode se conecta por MCP con el encabezado Authorization. ChatGPT usa una acción con el esquema OpenAPI, porque su conector MCP no deja pegar ese encabezado.
 
 
 ---

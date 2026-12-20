@@ -1,5 +1,6 @@
 import {
   CONTACT_EMAIL,
+  BRAND_SITELINKS,
   DEFAULT_DESCRIPTION,
   DEFAULT_OG_IMAGE,
   DEFAULT_TITLE,
@@ -70,6 +71,12 @@ export function websiteSchema() {
     description: DEFAULT_DESCRIPTION,
     inLanguage: SITE_LANGUAGE,
     publisher: { '@id': ORG_ID },
+    hasPart: BRAND_SITELINKS.map((item) => ({
+      '@type': 'WebPage',
+      name: item.name,
+      description: item.description,
+      url: absoluteUrl(item.path),
+    })),
   }
 }
 
@@ -136,7 +143,7 @@ export function softwareApplicationSchema() {
       'Colaboración en tiempo real',
       'Vista de desarrollo con issues, ciclos y triage',
       'Enlace de ramas y pull requests de GitHub',
-      'Conexión MCP para Cursor y Claude',
+      'Conexión de agentes: Cursor, Claude, ChatGPT y OpenCode',
     ],
     author: { '@id': ORG_ID },
     publisher: { '@id': ORG_ID },
@@ -232,12 +239,29 @@ export function howToSchema(page: MarketingPage) {
   }
 }
 
+export function siteNavigationSchema() {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    '@id': `${SITE_URL}/#navegacion`,
+    name: 'Páginas principales de QuinList',
+    itemListElement: BRAND_SITELINKS.map((item, index) => ({
+      '@type': 'SiteNavigationElement',
+      position: index + 1,
+      name: item.name,
+      description: item.description,
+      url: absoluteUrl(item.path),
+    })),
+  }
+}
+
 export function landingSchemas(faqs: MarketingFaq[]) {
   return [
     organizationSchema(),
     websiteSchema(),
     softwareApplicationSchema(),
     webPageSchema({ title: DEFAULT_TITLE, description: DEFAULT_DESCRIPTION, path: '/' }),
+    siteNavigationSchema(),
     faqPageSchema(faqs, '/'),
   ]
 }
